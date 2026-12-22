@@ -219,7 +219,12 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
 .cedge{fill:none;stroke-width:1.3}.cedge.fade{opacity:.13}.cedge.hot{stroke-width:2.2}
 .cempty{color:var(--dim);font-size:12.5px;line-height:1.55;padding:24px 12px;text-align:center}
 .fchk{width:13px;height:13px;border-radius:3px;border:1px solid #5a5a5a;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;line-height:1;color:transparent}
-.fchk:hover{border-color:#aaa}.fchk.on{background:#2ea043;border-color:#2ea043;color:#fff}.fchk.stale{background:#d18616;border-color:#d18616;color:#fff}
+.fchk:hover{border-color:#aaa}.fchk.on{background:#2ea043;border-color:#2ea043;color:#fff}.fchk.part{width:auto;padding:0 3px;border-color:#2ea043;color:#7ee2a0;font-size:9px}
+.rngs{margin-top:8px;display:flex;flex-direction:column;gap:3px}.rngh{font-size:11px;color:#8b8b8b;margin-bottom:1px}
+.rg{display:flex;align-items:center;gap:6px}.rg .ref{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rg.on .ref{color:#7ee2a0;border-color:#2b5a3a}
+.rck{width:14px;height:14px;border-radius:3px;border:1px solid #666;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#fff;cursor:pointer;background:#1b1b1d}
+.rck:hover{border-color:#ccc}.rck.on{background:#2ea043;border-color:#2ea043}
+.lens .rck{display:inline-flex;vertical-align:-2px;margin-left:10px}.lens .rcl{font-size:11px;color:#8b8b8b;margin-left:4px}
 .tabbar{display:flex;align-items:stretch;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .tabbar::-webkit-scrollbar{height:3px}
 .tab{display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;background:#2d2d2d;border-right:1px solid #1e1e1e;font-size:12.5px;white-space:nowrap;cursor:pointer;color:#9a9a9a;flex:none;border-top:1px solid transparent}
@@ -261,18 +266,18 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
       <div class="hd"><span class="seg"><button id="mFiles" class="on" title="The changed files">Files</button><button id="mClasses" title="Class diagram of the selected flow (c)">Classes</button></span><button id="onlyf" title="Show only the files of the selected flow">flow files only</button></div>
       <div class="tree" id="tree"></div>
       <div class="cls" id="cls">
-        <div class="ctool"><span class="seg"><button id="cFlow" class="on" title="Classes in the selected flow's files">this flow</button><button id="cAll" title="Classes in every changed file">all</button></span>
+        <div class="ctool"><span class="seg"><button id="cBlock" title="Only the classes the selected block touches, and what they link to">block</button><button id="cFlow" class="on" title="Classes in the selected flow's files">flow</button><button id="cAll" title="Classes in every changed file">all</button></span>
           <button id="cTests" title="Show test classes">tests</button><span class="sp"></span>
           <button id="cOut" title="Zoom out">−</button><button id="cFit" title="Fit the width">fit</button><button id="cIn" title="Zoom in">+</button></div>
         <div class="cwrap" id="cwrap"></div>
-        <div class="clegend"><i style="background:#2ea043"></i>new <i style="background:#d29922"></i>changed <i style="background:#6e7681"></i>unchanged <i class="dash"></i>other flow
+        <div class="clegend"><i style="background:#2ea043"></i>new <i style="background:#d29922"></i>changed <i style="background:#6e7681"></i>unchanged <i class="dash"></i>changed, outside
           <span class="lk">─▷ extends · ┄▷ implements · ┄› uses · ··› tests</span></div>
       </div>
       <div class="lz" id="lz" title="Drag to resize · double-click to reset"></div>
     </aside>
     <section class="ed">
       <div class="tabs"><div class="tabbar" id="tabbar"></div>
-        <div class="tools"><button id="fview" title="Mark this file reviewed (v)">☐ reviewed</button><button id="prevc" title="Previous highlighted block">▲</button><button id="nextc" title="Next highlighted block">▼</button><button id="focusb" class="on" title="Dim lines outside the selected step (f)">focus</button></div></div>
+        <div class="tools"><button id="fview" title="The ranges of the selected block in this file. Click to check them all; v checks the one in view">☐ ranges</button><button id="prevc" title="Previous highlighted block">▲</button><button id="nextc" title="Next highlighted block">▼</button><button id="focusb" class="on" title="Dim lines outside the selected step (f)">focus</button></div></div>
       <div class="crumbs" id="crumbs"></div>
       <div class="cw"><div class="code focus" id="code"></div><div class="ruler" id="ruler"></div></div>
     </section>
@@ -413,9 +418,12 @@ if (PRIOR) {
   ALLSTEPS.forEach(([, st]) => { if (RV[st.key] === undefined && !(st.key in steps) && seen.has(st.fp)) RV[st.key] = st.fp; });
 }
 const PRIOR_FPS = new Set(Object.values((PRIOR && PRIOR.steps) || {}));
-const saveRV = () => { try { localStorage.setItem(KEY, JSON.stringify(RV)); } catch (e) {} };
+function saveRV() { try { localStorage.setItem(KEY, JSON.stringify(RV)); } catch (e) {} }
 const isRv = (fl, st) => RV[st.key] === st.fp;
-function toggleRv(fl, st) { RV[st.key] = isRv(fl, st) ? 0 : st.fp; saveRV(); renderAllButCode(); renderOverview(); }
+function toggleRv(fl, st) {
+  if (st.ranges && st.ranges.length) { setRanges(st.ranges.map(r => r.id), !isRv(fl, st)); return; }
+  RV[st.key] = isRv(fl, st) ? 0 : st.fp; saveRV(); renderAllButCode(); renderOverview();
+}
 // what happened to a step that isn't reviewed: 'stale' (you reviewed it, its code changed since),
 // 'changed' (changed since last round), 'new' (not in last round), or ''
 function since(st) {
@@ -430,39 +438,86 @@ const SINCE = {stale: ['↻', '#d18616', 'Changed since you reviewed it. Look ag
   changed: ['↻', '#d18616', `Changed since round ${LAST}.`], new: ['+', '#8957e5', `New since round ${LAST}.`]};
 saveRV();
 
-/* a ✓ per file, tied to the file's changed code the same way a step's is */
-const CHANGED_FILES = ORDER.filter(p => FILES[p].status !== '·');
-const FFP = {};
-const fileFp = p => FFP[p] || (FFP[p] = (() => {
-  const rows = FILES[p].rows.filter(r => r.t !== 'gap'), ch = rows.filter(r => r.t !== ' ');
-  return h53(p + '\n' + (ch.length ? ch : rows).map(r => r.t + r.text).join('\n'));
-})());
-let FRV = load(':files', {});
-if (PRIOR) CHANGED_FILES.forEach(p => {
-  const loc = FRV[p], was = (PRIOR.files || {})[p];
-  if (loc === undefined) { if (was !== undefined) FRV[p] = was; }
-  else if (loc !== 0 && loc !== fileFp(p) && was === fileFp(p)) FRV[p] = was;
-});
-const saveFRV = () => { try { localStorage.setItem(KEY + ':files', JSON.stringify(FRV)); } catch (e) {} };
-saveFRV();
-const isFrv = p => FRV[p] === fileFp(p);
-function fsince(p) {   // like since(): 'stale' | 'changed' | 'new' | ''
-  if (isFrv(p)) return '';
-  if (typeof FRV[p] === 'string') return 'stale';
-  if (!PRIOR || !PRIOR.ffp) return '';
-  const was = PRIOR.ffp[p];
-  return was === undefined ? 'new' : was !== fileFp(p) ? 'changed' : '';
+/* ---------- ranges: a ✓ per run of a block's lines in one file, e.g. Adapter.php:24–31 ---------- */
+// A range is keyed by its code (the changed lines, or all its lines when none changed), so a rebuild keeps
+// the ✓ of every range whose code is the same, and two blocks pointing at the same change share one ✓.
+// A block is reviewed when all its ranges are; marking a block reviewed checks all its ranges.
+const RNG = {};   // id -> {id, p, rows}
+(function () {
+  const cores = {};   // path -> Map(coreKey -> {hash, first, runs: []})
+  ALLSTEPS.forEach(([, st]) => {
+    st.ranges = [];
+    Object.keys(st.rowsBy || {}).sort().forEach(p => {
+      const rows = FILES[p].rows, idx = [...new Set(st.rowsBy[p])].sort((x, y) => x - y);
+      let run = [];
+      const flush = () => {
+        if (!run.length) return;
+        const ch = run.filter(i => rows[i].t !== ' '), core = ch.length ? ch : run, k = core.join(',');
+        const m = cores[p] = cores[p] || new Map();
+        if (!m.has(k)) m.set(k, {hash: h53(p + '\n' + core.map(i => rows[i].t + rows[i].text).join('\n')), first: core[0], runs: []});
+        const r = {p, a: run[0], b: run[run.length - 1]}; m.get(k).runs.push(r); st.ranges.push(r); run = [];
+      };
+      idx.forEach(i => { if (run.length && i !== run[run.length - 1] + 1) flush(); run.push(i); });
+      flush();
+    });
+  });
+  // the same code twice in one file: number the copies in file order
+  Object.entries(cores).forEach(([p, m]) => {
+    const seen = {};
+    [...m.values()].sort((x, y) => x.first - y.first).forEach(c => {
+      const k = seen[c.hash] = (seen[c.hash] || 0) + 1, id = c.hash + (k > 1 ? '.' + k : '');
+      RNG[id] = {id, p};
+      c.runs.forEach(r => { r.id = id; });
+    });
+  });
+})();
+const lnOf = (p, i) => { const r = FILES[p].rows[i]; return FILES[p].status === 'D' ? r.o : (r.n ?? r.anchor); };
+const rngLabel = (r, full) => { const a = lnOf(r.p, r.a), b = lnOf(r.p, r.b); return (full ? r.p : base(r.p)) + ':' + a + (b !== a ? '–' + b : ''); };
+let RR = load(':ranges', {});   // range id -> 1 reviewed, 0 unmarked on purpose
+if (PRIOR) (PRIOR.ranges || []).forEach(id => { if (RNG[id] && RR[id] === undefined) RR[id] = 1; });
+const saveRR = () => { try { localStorage.setItem(KEY + ':ranges', JSON.stringify(RR)); } catch (e) {} };
+const isRr = id => RR[id] === 1;
+const stepsOfRange = id => ALLSTEPS.filter(([, st]) => st.ranges.some(r => r.id === id));
+function syncStep(st) {   // a block follows its ranges; a stale mark stays until all its ranges are checked again
+  if (!st.ranges.length) return;
+  if (st.ranges.every(r => isRr(r.id))) RV[st.key] = st.fp;
+  else if (RV[st.key] === st.fp) RV[st.key] = 0;
+}
+ALLSTEPS.forEach(([, st]) => { if (RV[st.key] === st.fp) st.ranges.forEach(r => { if (RR[r.id] === undefined) RR[r.id] = 1; }); });
+ALLSTEPS.forEach(([, st]) => syncStep(st));
+saveRR(); saveRV();
+function setRanges(ids, on) {
+  const keys = new Set();
+  ids.forEach(id => { RR[id] = on ? 1 : 0; stepsOfRange(id).forEach(([, st]) => keys.add(st)); });
+  keys.forEach(syncStep); saveRR(); saveRV();
+  renderAllButCode(); renderCode('keep'); renderOverview();
+}
+const toggleRange = id => setRanges([id], !isRr(id));
+const ALL_RANGES = Object.keys(RNG);
+// the ranges a file check stands for: the selected block's in that file, else the flow's, else all of the file's
+function fileRanges(p) {
+  const st = curStep(), fl = curFlow();
+  const of = ss => [...new Set(ss.flatMap(s => s.ranges.filter(r => r.p === p).map(r => r.id)))];
+  let ids = st ? of([st]) : [];
+  if (!ids.length && fl) ids = of(fl.steps);
+  if (!ids.length) ids = ALL_RANGES.filter(id => RNG[id].p === p);
+  return ids;
+}
+function fileMark(p) {   // {ids, done, all}
+  const ids = fileRanges(p);
+  return {ids, done: ids.filter(isRr).length, all: ids.length};
 }
 function fchk(p) {
-  if (!FILES[p] || FILES[p].status === '·') return '';
-  const on = isFrv(p), k = fsince(p);
-  return `<span class="fchk${on ? ' on' : k === 'stale' ? ' stale' : ''}" data-fchk="${esc(p)}" title="${on ? 'File reviewed · click to undo' : k === 'stale' ? 'Changed since you reviewed it · click to mark reviewed again' : 'Mark this file reviewed (v)'}">${on ? '✓' : k === 'stale' ? '↻' : ''}</span>`;
+  const m = fileMark(p); if (!m.all) return '';
+  const on = m.done === m.all, part = m.done && !on;
+  const sc = curStep() && curStep().ranges.some(r => r.p === p) ? 'this block' : curFlow() ? 'this flow' : 'this file';
+  return `<span class="fchk${on ? ' on' : part ? ' part' : ''}" data-fchk="${esc(p)}" title="${m.done}/${m.all} of ${sc}'s ranges in this file reviewed · click to ${on ? 'undo' : 'check them all'}">${on ? '✓' : part ? m.done + '/' + m.all : ''}</span>`;
 }
-function toggleFrv(p) { FRV[p] = isFrv(p) ? 0 : fileFp(p); saveFRV(); renderTree(); renderTabs(); renderTop(); renderClasses(); renderOverview(); }
+function toggleFile(p) { const m = fileMark(p); if (m.all) setRanges(m.ids, m.done < m.all); }
 
 /* ---------- state ---------- */
 const S = {flow: null, step: null, file: null, tabs: [], focus: true, only: false, collapsed: new Set(), blockIdx: 0,
-  mode: 'files', cscope: 'flow', ctests: false, czoom: 0, cnode: null};
+  mode: 'files', cscope: (() => { try { return localStorage.getItem('flowreview:cscope') || 'flow'; } catch (e) { return 'flow'; } })(), ctests: false, czoom: 0, cnode: null};
 const curFlow = () => flowById(S.flow);
 const curStep = () => { const f = curFlow(); return f && f.steps.find(s => s.id === S.step); };
 
@@ -545,7 +600,7 @@ function renderTree() {
   $('tree').innerHTML = h;
 }
 $('tree').onclick = e => {
-  const ck = e.target.closest('[data-fchk]'); if (ck) { toggleFrv(ck.dataset.fchk); return; }
+  const ck = e.target.closest('[data-fchk]'); if (ck) { toggleFile(ck.dataset.fchk); return; }
   const t = e.target.closest('.tr'); if (!t) return;
   if (t.dataset.dir) { const d = t.dataset.dir; S.collapsed.has(d) ? S.collapsed.delete(d) : S.collapsed.add(d); renderTree(); return; }
   openFile(t.dataset.file, 'flow');
@@ -574,7 +629,9 @@ function renderCode(scrollTo) {
     ss.forEach(id => { if (!prev.includes(id)) {
       const s = stepOf(id), sel = id === S.step;
       if (sel) BLOCKS.push(i);
-      h += `<div class="lens" data-step="${id}" style="--fc:${fl.color}">${KIND[s.kind] || '●'} <b>${numOf(id)} · ${esc(s.label)}</b>${sel ? '  ◀ selected step' : ''}</div>`;
+      const rg = sel && (s.ranges || []).find(x => x.p === p && x.a === i), on = rg && isRr(rg.id);
+      h += `<div class="lens" data-step="${id}" style="--fc:${fl.color}">${KIND[s.kind] || '●'} <b>${numOf(id)} · ${esc(s.label)}</b>${sel ? '  ◀ selected step' : ''}`
+        + (rg ? `<span class="rck${on ? ' on' : ''}" data-rng="${rg.id}" title="${on ? 'Range reviewed · click to undo' : 'Mark this range reviewed (v)'}">${on ? '✓' : ''}</span><span class="rcl">${esc(rngLabel(rg).split(':')[1])}</span>` : '') + `</div>`;
     }});
     prev = ss;
     const cls = (r.t === '+' ? 'a' : r.t === '-' ? 'd' : '') + (ss.length ? ' h' : '') + (selRows.has(i) ? ' s' : st ? ' o' : '') + (cmRows.has(i) ? ' cm' : '') + (pick && S.sel.file === p && i >= pick[0] && i <= pick[1] ? ' pick' : '');
@@ -605,6 +662,7 @@ function scrollRow(i) {
 }
 $('code').onclick = e => {
   if (e.target.closest('.composer,.cmt,.cadd')) return;
+  const ck = e.target.closest('[data-rng]'); if (ck) { toggleRange(ck.dataset.rng); return; }
   const lens = e.target.closest('.lens'); if (lens) { selectStep(lens.dataset.step, false); return; }
   const row = e.target.closest('.row.h'); if (!row || window.getSelection().toString()) return;
   const fl = curFlow(), ids = fl.hits[S.file][row.dataset.i];
@@ -615,6 +673,21 @@ $('ruler').onclick = e => {
   const r = $('ruler').getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / r.height * f.rows.length);
   for (let j = i; j >= 0; j--) if (f.rows[j].t !== 'gap') { scrollRow(j); break; }
 };
+// the selected block's range at the top of the editor; v checks it and moves to the next unchecked one
+function rangeInView() {
+  const st = curStep(); if (!st || !S.file) return null;
+  const rs = (st.ranges || []).filter(r => r.p === S.file); if (!rs.length) return null;
+  const code = $('code'), top = code.scrollTop + 60;
+  return rs.find(r => { const el = code.querySelector(`[data-i="${r.b}"]`); return el && el.offsetTop + el.offsetHeight > top; }) || rs[rs.length - 1];
+}
+function reviewRangeInView() {
+  const r = rangeInView(); if (!r) return;
+  const was = isRr(r.id); toggleRange(r.id);
+  if (was) return;
+  const st = curStep(), rs = st.ranges, k = rs.indexOf(r), next = rs.slice(k + 1).concat(rs.slice(0, k)).find(x => !isRr(x.id));
+  if (!next) return;
+  if (next.p !== S.file) openFile(next.p, next.a); else scrollRow(next.a);
+}
 function jumpBlock(d) { if (!BLOCKS.length) return; S.blockIdx = (S.blockIdx + d + BLOCKS.length) % BLOCKS.length; scrollRow(BLOCKS[S.blockIdx]); }
 $('prevc').onclick = () => jumpBlock(-1); $('nextc').onclick = () => jumpBlock(1);
 $('focusb').onclick = () => { S.focus = !S.focus; $('focusb').classList.toggle('on', S.focus); $('code').classList.toggle('focus', S.focus); };
@@ -727,21 +800,25 @@ function renderIns() {
   if (!fl) { $('ins').innerHTML = ''; return; }
   if (!st) { $('ins').innerHTML = `<div class="nt">Click a block in the chart to see the code it touches.</div>`; return; }
   const i = fl.steps.indexOf(st), ch = st.change || 'changed', rv = isRv(fl, st), sn = SINCE[since(st)];
-  const refs = fl.unmapped ? Object.keys(st.rowsBy).map(p => `<button class="ref" data-file="${esc(p)}">${esc(base(p))}</button>`)
+  const rs = st.ranges || [], rdone = rs.filter(r => isRr(r.id)).length;
+  const refs = rs.length ? [`<div class="rngs"><div class="rngh">Ranges · ${rdone}/${rs.length} reviewed</div>` + rs.map(r => { const on = isRr(r.id);
+      return `<div class="rg${on ? ' on' : ''}"><span class="rck${on ? ' on' : ''}" data-rng="${r.id}" title="${on ? 'Reviewed · click to undo' : 'Mark this range reviewed'}">${on ? '✓' : ''}</span><button class="ref" data-file="${esc(r.p)}" data-row="${r.a}" title="${esc(rngLabel(r, true))}">${esc(rngLabel(r))}</button></div>`; }).join('') + `</div>`]
     : (st.refs || []).map(r => `<button class="ref" data-file="${esc(r.file)}" data-line="${r.lines[0]}" data-side="${r.side || ''}" title="${esc(r.file)}">${esc(base(r.file))}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? '–' + r.lines[1] : ''}</button>`);
   $('ins').style.setProperty('--fc', fl.color);
   $('ins').innerHTML = `<div class="meta"><span style="color:${fl.color}">${KIND[st.kind] || '●'} ${esc(st.kind || 'step')}</span><span class="chip ${ch}">${ch.toUpperCase()}</span><span style="margin-left:auto">step ${i + 1} / ${fl.steps.length}</span></div>
     ${sn ? `<div class="snb" style="--sc:${sn[1]}">${sn[0]} ${esc(sn[2])}</div>` : ''}
     <div class="it">${esc(st.label)}</div><div class="nt">${md(st.note || '')}</div>${exBox(st.example)}
     ${st.check ? `<div class="nt" style="margin-top:6px"><b style="color:${fl.color}">Check:</b> ${md(st.check)}</div>` : ''}
-    <div class="refs">${refs.join('')}</div>
-    <div class="acts"><button id="pv">◀ prev</button><button id="nx">next ▶</button><button class="rv${rv ? ' done' : ''}" id="rvb">${rv ? '✓ reviewed' : 'mark reviewed (r)'}</button></div>`;
+    ${rs.length ? refs.join('') : `<div class="refs">${refs.join('')}</div>`}
+    <div class="acts"><button id="pv">◀ prev</button><button id="nx">next ▶</button><button class="rv${rv ? ' done' : ''}" id="rvb">${rv ? '✓ reviewed' : 'mark reviewed (r)' + (rdone ? ` · ${rdone}/${rs.length}` : '')}</button></div>`;
   $('pv').onclick = () => stepBy(-1); $('nx').onclick = () => stepBy(1); $('rvb').onclick = () => toggleRv(fl, st);
 }
 $('ins').onclick = e => {
+  const ck = e.target.closest('[data-rng]'); if (ck) { toggleRange(ck.dataset.rng); return; }
   const r = e.target.closest('.ref'); if (!r) return;
   const p = r.dataset.file, st = curStep();
   let target = 'step';
+  if (r.dataset.row) target = +r.dataset.row;
   if (r.dataset.line) { const ref = st.refs.find(x => x.file === p && String(x.lines[0]) === r.dataset.line); const rr = refRows(ref); if (rr.length) target = rr[0]; }
   openFile(p, target);
 };
@@ -764,12 +841,12 @@ function renderAllButCode() { renderLib(); renderChart(); renderIns(); renderTre
 function renderTop() {
   let all = 0, done = 0; FLOWS.forEach(fl => { if (fl.unmapped) return; all += fl.steps.length; done += fl.steps.filter(s => isRv(fl, s)).length; });
   const again = ALLSTEPS.filter(([, s]) => since(s) === 'stale' || since(s) === 'changed').length;
-  const fs = CHANGED_FILES.length, fd = CHANGED_FILES.filter(isFrv).length;
-  $('progt').textContent = `${done}/${all} steps · ${fd}/${fs} files reviewed` + (again ? ` · ↻ ${again} to look at again` : ''); $('progb').style.width = (all ? done / all * 100 : 0) + '%';
+  const rd = ALL_RANGES.filter(isRr).length;
+  $('progt').textContent = `${done}/${all} steps · ${rd}/${ALL_RANGES.length} ranges reviewed` + (again ? ` · ↻ ${again} to look at again` : ''); $('progb').style.width = (all ? done / all * 100 : 0) + '%';
   const fl = curFlow(), st = curStep();
   $('foot').innerHTML = (PRIOR ? `<span title="Review round: marks, test results and comments carried over from round ${LAST}">● Round ${ROUND}</span>` : '') + `<span>⎇ ${esc(D.branch)}</span><span>${D.files.filter(f => f.status !== '·').length} files · +${D.files.reduce((a, f) => a + f.add, 0)} −${D.files.reduce((a, f) => a + f.del, 0)}</span>` +
     (fl ? `<span>${fl.emoji} ${esc(fl.name)}${st ? ' › ' + esc(st.label) : ''}</span>` : '') +
-    `<span class="k2">drag + to comment · ←/→ step · r reviewed · 1–9 flow · ▲▼ [ ] block · f focus</span>`;
+    `<span class="k2">drag + to comment · ←/→ step · r reviewed · v range · 1–9 flow · ▲▼ [ ] block · f focus</span>`;
 }
 document.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
@@ -778,7 +855,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft' || e.key === 'k') { stepBy(-1); e.preventDefault(); }
   else if (e.key === 'r' && fl && st && !fl.unmapped) toggleRv(fl, st);
   else if (e.key === 'f') $('focusb').click();
-  else if (e.key === 'v' && S.file && FILES[S.file] && FILES[S.file].status !== '·') toggleFrv(S.file);
+  else if (e.key === 'v') reviewRangeInView();
   else if (e.key === 'c') setMode(S.mode === 'classes' ? 'files' : 'classes');
   else if (e.key === ']') jumpBlock(1); else if (e.key === '[') jumpBlock(-1);
   else if (/^[1-9]$/.test(e.key) && FLOWS[+e.key - 1] && !FLOWS[+e.key - 1].unmapped) selectFlow(FLOWS[+e.key - 1].id);
@@ -1012,8 +1089,7 @@ function buildPrompt() {
 function stateBlock(sent) {
   const o = {v: 1, round: ROUND, title: D.title, base: D.base, base_sha: D.base_sha, steps: {}, reviewed: {}, tests: {}};
   ALLSTEPS.forEach(([fl, st]) => { o.steps[st.key] = st.fp; if (isRv(fl, st)) o.reviewed[st.key] = st.fp; });
-  o.ffp = {}; o.files = {};
-  CHANGED_FILES.forEach(p => { o.ffp[p] = fileFp(p); if (isFrv(p)) o.files[p] = fileFp(p); });
+  o.ranges = ALL_RANGES.filter(isRr);
   (D.tests || []).forEach(t => { const v = TS[t.id]; if (v && v.s) o.tests[t.id] = {s: v.s, note: v.note || '', fp: v.fp}; });
   const pick = c => ({id: c.id, file: c.file, a: c.a, b: c.b, label: c.label, ctx: c.ctx, text: c.text, code: c.code || codeOf(c.file, c.a, c.b)});
   if (sent) {
@@ -1056,12 +1132,12 @@ function renderTabs() {
   $('tabbar').innerHTML = S.tabs.map(p => {
     const f = FILES[p];
     return `<div class="tab${p === S.file ? ' on' : ''}${inStep.has(p) ? ' instep' : ''}" data-tab="${esc(p)}" title="${esc(p)}  +${f.add} −${f.del}" style="--fc:${fl ? fl.color : '#fff'}">${icon(p)}<span class="nm2">${esc(base(p))}</span>`
-      + `<span class="st" style="color:${STC[f.status] || '#ccc'}">${f.status}</span>${isFrv(p) ? '<span class="rvd" title="File reviewed">✓</span>' : ''}<span class="x" data-close="${esc(p)}" title="Close">×</span></div>`;
+      + `<span class="st" style="color:${STC[f.status] || '#ccc'}">${f.status}</span>${(m => m.all && m.done === m.all ? `<span class="rvd" title="All ${m.all} range${m.all > 1 ? 's' : ''} reviewed">✓</span>` : '')(fileMark(p))}<span class="x" data-close="${esc(p)}" title="Close">×</span></div>`;
   }).join('');
   const on = $('tabbar').querySelector('.tab.on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
-  const fv = $('fview'), can = S.file && FILES[S.file] && FILES[S.file].status !== '·';
-  fv.style.display = can ? '' : 'none';
-  if (can) { const r = isFrv(S.file); fv.classList.toggle('on', r); fv.textContent = r ? '✓ reviewed' : fsince(S.file) === 'stale' ? '↻ changed' : '☐ reviewed'; }
+  const fv = $('fview'), m = S.file && FILES[S.file] ? fileMark(S.file) : {all: 0};
+  fv.style.display = m.all ? '' : 'none';
+  if (m.all) { const on = m.done === m.all; fv.classList.toggle('on', on); fv.textContent = on ? `✓ ${m.all}/${m.all} ranges` : `☐ ${m.done}/${m.all} ranges`; }
 }
 $('tabbar').addEventListener('click', e => {
   const x = e.target.closest('[data-close]');
@@ -1074,7 +1150,7 @@ function closeTab(p) {
   S.tabs.splice(i, 1);
   if (p === S.file) { S.file = S.tabs[Math.min(i, S.tabs.length - 1)] || null; renderTree(); renderCode('flow'); } else renderTabs();
 }
-$('fview').onclick = () => { if (S.file) toggleFrv(S.file); };
+$('fview').onclick = () => { if (S.file) toggleFile(S.file); };
 
 /* ---------- explorer: Files | Classes, and its width ---------- */
 function setMode(m) {
@@ -1126,8 +1202,32 @@ function rowOfLine(p, line) {
   }
   return after ?? 0;
 }
+// block scope: the classes and functions the selected block's lines fall in, plus one hop of links
+// (what they extend or implement, use, or are used by), changed ones dashed and untouched ones gray
+function blockScope(st) {
+  const vis = new Map(), ln = {};
+  Object.entries(st.rowsBy || {}).forEach(([p, rr]) => { ln[p] = rr.map(i => lnOf(p, i)).filter(x => x != null); });
+  const ok = n => !n.ctx && (!n.test || S.ctests || st.kind === 'test');
+  Object.keys(ln).forEach(p => {
+    const inFile = G.nodes.map((n, i) => [n, i]).filter(([n]) => n.file === p && ok(n));
+    let hit = inFile.filter(([n]) => ln[p].some(x => x >= n.line && x <= n.end));
+    if (!hit.length) hit = inFile.filter(([n]) => n.change !== 'same');   // lines outside any class (imports, file header)
+    hit.forEach(([n, i]) => vis.set(i, 'in'));
+  });
+  const near = new Map();
+  G.edges.forEach(([a, b, k]) => [[a, b], [b, a]].forEach(([x, y]) => {
+    if (vis.get(x) !== 'in' || vis.has(y)) return;
+    const n = G.nodes[y]; if (n.test && !S.ctests) return;
+    near.set(y, Math.max(near.get(y) || 0, k === 'ext' || k === 'impl' ? 3 : k === 'uses' ? 2 : 1));
+  }));
+  [...near.entries()].sort((x, y) => y[1] - x[1]).slice(0, 14)
+    .forEach(([i]) => vis.set(i, G.nodes[i].ctx || G.nodes[i].change === 'same' ? 'ctx' : 'out'));
+  return vis;
+}
 function classScope() {
-  const fl = curFlow(), all = S.cscope === 'all' || !fl;
+  const fl = curFlow(), st = curStep();
+  if (S.cscope === 'block') return st ? blockScope(st) : new Map();
+  const all = S.cscope === 'all' || !fl;
   const files = new Set(all ? ORDER.filter(p => FILES[p].status !== '·' || FLOWS.some(f => f.hits[p])) : Object.keys(fl.hits));
   const vis = new Map();   // node index -> 'in' | 'ctx' | 'out' (changed, but in another flow)
   G.nodes.forEach((n, i) => {
@@ -1196,11 +1296,11 @@ function classLayout(views, edges, width) {
 const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
 function renderClasses() {
   if (S.mode !== 'classes') return;
-  $('cFlow').classList.toggle('on', S.cscope === 'flow'); $('cAll').classList.toggle('on', S.cscope === 'all'); $('cTests').classList.toggle('on', S.ctests);
+  $('cBlock').classList.toggle('on', S.cscope === 'block'); $('cFlow').classList.toggle('on', S.cscope === 'flow'); $('cAll').classList.toggle('on', S.cscope === 'all'); $('cTests').classList.toggle('on', S.ctests);
   const wrap = $('cwrap');
   if (!G.nodes.length) { wrap.innerHTML = '<div class="cempty">No classes or functions found in these files.</div>'; return; }
   const vis = classScope();
-  if (!vis.size) { wrap.innerHTML = `<div class="cempty">No classes in ${S.cscope === 'flow' && curFlow() ? "this flow's files" : 'the changed files'}${S.ctests ? '' : ' (tests hidden)'}.</div>`; return; }
+  if (!vis.size) { wrap.innerHTML = `<div class="cempty">${S.cscope === 'block' && !curStep() ? 'Pick a block in the flow chart.' : `No classes in ${S.cscope === 'block' ? "this block's lines" : S.cscope === 'flow' && curFlow() ? "this flow's files" : 'the changed files'}${S.ctests ? '' : ' (tests hidden)'}.`}</div>`; return; }
   const views = [...vis.entries()].map(([i, how]) => nodeView(i, how));
   const edges = G.edges.filter(([a, b]) => vis.has(a) && vis.has(b));
   const L = classLayout(views, edges, wrap.clientWidth || 400);
@@ -1228,16 +1328,16 @@ function renderClasses() {
     const lit = !v.gray && touches(n.file, n.line, n.end), dim = sel != null && !near.has(v.i);
     const stroke = v.i === sel ? '#fff' : lit ? fl.color : col[1];
     const ster = STEREO[n.kind] || (n.test ? '«test»' : '');
-    const chk = FILES[n.file] && FILES[n.file].status !== '·';
-    const fr = chk && isFrv(n.file), fs = chk && fsince(n.file) === 'stale';
+    const fm = !v.gray && FILES[n.file] ? fileMark(n.file) : {all: 0}, chk = fm.all > 0;
+    const fr = chk && fm.done === fm.all, fs = chk && fm.done > 0 && !fr;
     let g = `<g class="cn" data-cn="${v.i}" transform="translate(${p.x},${p.y})" opacity="${dim ? .35 : v.how === 'out' ? .8 : 1}">
-      <title>${esc(n.file)}${v.gray ? '\nUnchanged: shown so the diagram makes sense' : v.how === 'out' ? '\nChanged, in another flow' : ''}\nClick to open it</title>
+      <title>${esc(n.file)}${v.gray ? '\nUnchanged: shown so the diagram makes sense' : v.how === 'out' ? (S.cscope === 'block' ? '\nChanged, outside this block' : '\nChanged, in another flow') : ''}\nClick to open it</title>
       <rect class="cbx" width="${CW}" height="${v.h}" rx="6" fill="${col[0]}" stroke="${stroke}" stroke-width="${lit || v.i === sel ? 2.4 : 1.2}"${v.how === 'out' ? ' stroke-dasharray="5 3"' : ''}${lit ? ` style="filter:drop-shadow(0 0 5px ${fl.color})"` : ''}/>
       <rect x="0" y="0" width="4" height="${v.h}" rx="2" fill="${col[1]}"/>`;
     if (ster) g += `<text x="12" y="13" font-size="9.5" font-style="italic" fill="${v.gray ? '#777' : '#a8a8a8'}">${ster}${v.gray ? ' · unchanged' : ''}</text>`;
     else if (v.gray) g += `<text x="12" y="13" font-size="9.5" font-style="italic" fill="#777">unchanged</text>`;
     g += `<text x="12" y="27" font-size="12.5" font-weight="700" fill="${col[2]}">${esc(clip(n.name, chk ? 24 : 27))}</text>`;
-    if (chk) g += `<g class="fck" data-fck="${esc(n.file)}"><title>${fr ? 'File reviewed · click to undo' : 'Mark this file reviewed'}</title><rect x="${CW - 22}" y="9" width="13" height="13" rx="3" fill="${fr ? '#2ea043' : fs ? '#d18616' : '#1b1b1d'}" stroke="${fr ? '#2ea043' : fs ? '#d18616' : '#666'}"/>${fr || fs ? `<text x="${CW - 15.5}" y="19.5" text-anchor="middle" font-size="10" fill="#fff">${fr ? '✓' : '↻'}</text>` : ''}</g>`;
+    if (chk) g += `<g class="fck" data-fck="${esc(n.file)}"><title>${fm.done}/${fm.all} ranges of this file reviewed · click to ${fr ? 'undo' : 'check them all'}</title><rect x="${CW - 22}" y="9" width="13" height="13" rx="3" fill="${fr ? '#2ea043' : fs ? '#24452f' : '#1b1b1d'}" stroke="${fr ? '#2ea043' : fs ? '#2ea043' : '#666'}"/>${fr || fs ? `<text x="${CW - 15.5}" y="19.5" text-anchor="middle" font-size="${fr ? 10 : 7.5}" fill="#fff">${fr ? '✓' : fm.done}</text>` : ''}</g>`;
     if (v.show.length || v.more) g += `<line x1="4" x2="${CW}" y1="34" y2="34" stroke="${v.gray ? '#3a3a3d' : 'rgba(255,255,255,.12)'}"/>`;
     v.show.forEach((m, k) => {
       const y = 34 + 13 + k * CLH, on = touches(n.file, m.line, m.end) && !v.gray;
@@ -1251,7 +1351,7 @@ function renderClasses() {
   if (S.czoom === 0 && L.w + PAD * 2 > wrap.clientWidth) { S.czoom = Math.max(.4, (wrap.clientWidth - 12) / (L.w + PAD * 2)); renderClasses(); S.czoom = 0; }
 }
 $('cwrap').addEventListener('click', e => {
-  const ck = e.target.closest('[data-fck]'); if (ck) { toggleFrv(ck.dataset.fck); return; }
+  const ck = e.target.closest('[data-fck]'); if (ck) { toggleFile(ck.dataset.fck); return; }
   const m = e.target.closest('[data-cm]');
   const g = e.target.closest('.cn');
   if (!g) { if (S.cnode != null) { S.cnode = null; renderClasses(); } return; }
@@ -1260,8 +1360,8 @@ $('cwrap').addEventListener('click', e => {
   const line = m ? +m.dataset.cm.split(':')[1] : n.line;
   S.file = n.file; renderTree(); renderCode(rowOfLine(n.file, line)); renderClasses();
 });
-$('cFlow').onclick = () => { S.cscope = 'flow'; renderClasses(); };
-$('cAll').onclick = () => { S.cscope = 'all'; renderClasses(); };
+const setScope = c => { S.cscope = c; S.cnode = null; try { localStorage.setItem('flowreview:cscope', c); } catch (e) {} renderClasses(); };
+$('cBlock').onclick = () => setScope('block'); $('cFlow').onclick = () => setScope('flow'); $('cAll').onclick = () => setScope('all');
 $('cTests').onclick = () => { S.ctests = !S.ctests; renderClasses(); };
 $('cIn').onclick = () => { S.czoom = Math.min(2, (S.czoom || 1) * 1.2); renderClasses(); };
 $('cOut').onclick = () => { S.czoom = Math.max(.3, (S.czoom || 1) / 1.2); renderClasses(); };
@@ -1286,7 +1386,7 @@ function renderOverview() {
     ALLSTEPS.forEach(([fl, st]) => { const k = since(st); if (k) by[k].push([fl, st]); else if (isRv(fl, st)) kept++; });
     const look = by.stale.concat(by.changed), ans = OLD.filter(o => o.reply).length;
     const link = ([fl, st], k) => `<button class="slink" data-gostep="${esc(fl.id)}|${esc(st.id)}"><i style="color:${SINCE[k][1]}">${SINCE[k][0]}</i>${fl.emoji} ${esc(fl.name)} › ${esc(st.label)}</button>`;
-    h += `<div class="round"><b>Round ${ROUND}</b> · since round ${LAST}:<div class="rl2"><span><b>${kept}</b> steps still reviewed</span><span><b>${CHANGED_FILES.filter(isFrv).length}</b> files still reviewed</span><span style="color:#f0a84a"><b>${look.length}</b> changed</span><span style="color:#b89cf5"><b>${by.new.length}</b> new</span>${OLD.length ? `<span><b>${ans}/${OLD.length}</b> comments answered</span>` : ''}</div>`
+    h += `<div class="round"><b>Round ${ROUND}</b> · since round ${LAST}:<div class="rl2"><span><b>${kept}</b> steps still reviewed</span><span><b>${ALL_RANGES.filter(isRr).length}/${ALL_RANGES.length}</b> ranges reviewed</span><span style="color:#f0a84a"><b>${look.length}</b> changed</span><span style="color:#b89cf5"><b>${by.new.length}</b> new</span>${OLD.length ? `<span><b>${ans}/${OLD.length}</b> comments answered</span>` : ''}</div>`
       + (look.length || by.new.length ? `<div style="margin-top:6px">${look.map(x => link(x, since(x[1]))).join('')}${by.new.map(x => link(x, 'new')).join('')}</div>` : '') + `</div>`;
   }
   h += `<h4>What was built</h4>` + (ov.built && ov.built.length ? `<ul class="built">${ov.built.map(b => `<li>${md(b)}</li>`).join('')}</ul>` : `<div class="rtx">${md(D.summary || 'No summary given.')}</div>`);
