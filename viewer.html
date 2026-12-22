@@ -238,7 +238,8 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
   <div class="toast" id="toast"></div>
   <div class="modal" id="modal"><div class="mbox"><div class="mh"><b id="mtitle"></b><span id="msub"></span><button id="mcopy">Copy</button><button id="mclose">Close</button></div><textarea id="mtext" readonly></textarea></div></div>
 </div>
-<script>
+<!-- data-cfasync="false": Cloudflare Rocket Loader must not defer this script, or a downloaded copy of the page renders empty. -->
+<script data-cfasync="false">
 const D = /*__DATA__*/null;
 const PAL = ['#4fc1ff','#c586c0','#f9c74f','#4ec9b0','#f48771','#a5d66f','#d7ba7d','#ff8fd0','#9aa7ff','#7ee0d6'];
 const KIND = {entry:'▶',step:'●',decision:'◆',data:'▤',config:'⚑',test:'✓',output:'↗'};

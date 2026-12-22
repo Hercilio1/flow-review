@@ -213,6 +213,11 @@ def cmd_build(args):
             "overview": spec.get("overview") or {}, "tests": spec.get("tests", [])}
     with open(os.path.join(HERE, "viewer.html")) as fh:
         html = fh.read()
+    # Cloudflare's Rocket Loader rewrites <script> tags in pages served through it (e.g. a file
+    # attachment downloaded from a Cloudflare-fronted site). The rewritten copy loads a loader from
+    # that site, so the saved file never runs its script and renders empty. data-cfasync="false"
+    # opts a tag out. Done here, on the template only, so an edited viewer.html can't lose it.
+    html = re.sub(r"<script(?![^>]*data-cfasync)", '<script data-cfasync="false"', html)
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     html = html.replace("/*__DATA__*/null", payload)
     if not args.out:

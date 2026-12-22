@@ -151,6 +151,8 @@ flows.json ┘
 
 `build.py` parses `git diff` and the untracked files. It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments and reviewed marks are saved in the browser's `localStorage`.
 
+The script tag carries `data-cfasync="false"`. Without it, a page downloaded from a site behind Cloudflare Rocket Loader comes out blank, because Cloudflare rewrites the tag to load through its own loader.
+
 ## License
 
 [MIT](LICENSE)

@@ -67,3 +67,4 @@ Someone will scan every word in this page, so keep it short and plain:
 - **Keys:** `←/→` step, `r` mark reviewed, `1–9` switch flow, `[ ]` jump between blocks, `f` toggle focus dimming.
 - `--base HEAD` (the default) covers staged, unstaged and untracked changes. `--base <ref>` covers everything since that ref. Unchanged code is folded to 4 lines around changes.
 - To change the look, edit `viewer.html`. The build replaces `/*__DATA__*/null` in it with the page data.
+- **Every `<script>` tag must carry `data-cfasync="false"`.** Sites behind Cloudflare with Rocket Loader on rewrite script tags when a file is downloaded, and the saved page then renders empty. `build.py` adds the attribute to any tag missing it; keep it if you edit `viewer.html` or hand-patch a built page.
