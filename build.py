@@ -3,6 +3,8 @@
 
   build.py index --repo PATH                       compact list of changed line ranges (for writing flows.json)
   build.py build --repo PATH --flows F [--out O]   write the page; prints coverage and bad refs
+  build.py build ... --prior STATE                 carry a review round over: STATE is the flow-review-state
+                                                   block the page's Submit (or Copy state) put in the prompt
 
 --out defaults to $ORCA_CHAT_SCRATCH_DIR (when set) or /tmp/flow-review/, named after the repo and branch.
 """
@@ -113,7 +115,38 @@ def describe(rows, s, e):
     return "-del after %d (old %d-%d)" % (anchor, rows[s][1], rows[e][1])
 
 
+def load_prior(path):
+    """The flow-review-state JSON, from a file holding just the JSON or the whole pasted prompt."""
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    m = re.search(r"```flow-review-state[ \t]*\n(.*?)\n```", text, re.S)
+    try:
+        prior = json.loads(m.group(1) if m else text)
+    except ValueError as e:
+        sys.exit("--prior %s: no flow-review-state JSON found (%s)" % (path, e))
+    if not isinstance(prior, dict) or prior.get("v") != 1:
+        sys.exit("--prior %s: not a flow-review-state (v1) block" % path)
+    return prior
+
+
+def resolve_base(args):
+    """--base wins; else the base the prior round used (so commits in between don't shrink the diff); else HEAD."""
+    args.prior_state = load_prior(args.prior) if getattr(args, "prior", None) else None
+    if args.base is None:
+        sha = (args.prior_state or {}).get("base_sha")
+        if sha:
+            try:
+                git(args.repo, "rev-parse", "--verify", "-q", sha + "^{commit}")
+                args.base = sha
+                print("base: %s (from --prior, the same range as last round)" % sha[:12])
+            except subprocess.CalledProcessError:
+                print("note: last round's base %s is not in this repo; using HEAD" % sha[:12])
+    if args.base is None:
+        args.base = "HEAD"
+
+
 def cmd_index(args):
+    resolve_base(args)
     files = collect(args.repo, args.base)
     for path in sorted(files):
         f = files[path]
@@ -133,6 +166,8 @@ def cmd_index(args):
 
 
 def cmd_build(args):
+    resolve_base(args)
+    prior = args.prior_state
     files = collect(args.repo, args.base)
     with open(args.flows) as fh:
         spec = json.load(fh)
@@ -183,6 +218,25 @@ def cmd_build(args):
     for t in spec.get("tests", []):
         if t.get("flow") and t["flow"] not in flow_ids:
             problems.append("test %s: unknown flow %s" % (t.get("id"), t["flow"]))
+    replies, notes = spec.get("replies", []), []
+    asked = {}
+    if prior:
+        asked = {str(c.get("n")): c for c in prior.get("comments", [])}
+        asked.update({"F%s" % x.get("f"): x for x in prior.get("failed", [])})
+    elif replies:
+        problems.append("replies: there is no --prior round to reply to")
+    for r in replies:
+        if r.get("status") not in ("fixed", "replied", "question"):
+            problems.append("reply %s: status must be fixed, replied or question" % r.get("n"))
+        if prior and str(r.get("n")) not in asked:
+            problems.append("reply %s: last round has no comment or failed check with that number" % r.get("n"))
+    if prior:
+        answered = {str(r.get("n")) for r in replies}
+        n = lambda k, w: "%d %s%s" % (len(prior.get(k, [])), w, "" if len(prior.get(k, [])) == 1 else "s")
+        notes.append("round %d (after round %d): carried over %s, %s, %s, %s"
+                     % ((prior.get("round") or 1) + 1, prior.get("round") or 1, n("reviewed", "reviewed step"),
+                        n("comments", "sent comment"), n("failed", "failed check"), n("drafts", "draft comment")))
+        notes += ["no reply for %s" % (k if k.startswith("F") else "comment " + k) for k in asked if k not in answered]
 
     data_files, total, unmapped = [], 0, []
     for path in sorted(files):
@@ -209,6 +263,8 @@ def cmd_build(args):
     branch = git(args.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
     data = {"title": spec.get("title") or branch, "summary": spec.get("summary", ""),
             "repo": os.path.basename(os.path.realpath(args.repo)), "branch": branch, "base": args.base,
+            "base_sha": git(args.repo, "rev-parse", "--verify", "-q", args.base + "^{commit}").strip(),
+            "prior": prior, "replies": replies,
             "flows": spec.get("flows", []), "files": data_files,
             "overview": spec.get("overview") or {}, "tests": spec.get("tests", [])}
     with open(os.path.join(HERE, "viewer.html")) as fh:
@@ -234,6 +290,8 @@ def cmd_build(args):
     if kb >= 500:
         print("note: over Orca's 512 KB inline limit; open it in a browser instead")
     print("changed lines in a flow: %d/%d" % (n_cov, total))
+    for n in notes:
+        print(n)
     if problems:
         print("\nBAD REFS:"); print("\n".join("  " + p for p in problems))
     if unmapped:
@@ -247,7 +305,8 @@ def main():
     for name in ("index", "build"):
         p = sub.add_parser(name)
         p.add_argument("--repo", default=".")
-        p.add_argument("--base", default="HEAD", help="diff base (default HEAD = uncommitted changes)")
+        p.add_argument("--base", help="diff base (default: last round's base with --prior, else HEAD = uncommitted changes)")
+        p.add_argument("--prior", help="the flow-review-state block from the review prompt (a file)")
         if name == "build":
             p.add_argument("--flows", required=True)
             p.add_argument("--out", help="output .html (default: see module doc)")

@@ -199,6 +199,23 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
 .tact button.on.p{background:#2ea043;color:#fff}.tact button.on.f{background:#da3633;color:#fff}
 .tc textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;min-height:44px;resize:vertical;background:#1e1e1e;color:#eee;border:1px solid #f85149;border-radius:6px;padding:6px 8px;font-size:12px;outline:none}
 .rfail{font-size:11.5px;color:#ffb3ad;padding:0 12px 8px}
+/* rounds */
+.again{color:#f0a84a;font-weight:700}
+.snb{margin:7px 0 2px;font-size:12px;padding:4px 8px;border-radius:5px;background:color-mix(in srgb,var(--sc) 22%,transparent);border-left:3px solid var(--sc);color:#f2f2f2}
+.cmt.old{border-left-color:#6e7681;opacity:.92}.cmt.old .cb{color:#bdbdbd}
+.reply{margin:0 10px 8px;padding:6px 8px;border-radius:6px;background:#1e1e1e;font-size:12.5px;line-height:1.45;white-space:pre-wrap;user-select:text}
+.rpl{font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;margin-right:6px;white-space:nowrap}
+.rpl.fixed{background:#1f6f3a;color:#aff5b4}.rpl.replied{background:#1f4f7a;color:#b6dcff}.rpl.question{background:#6b4f0f;color:#ffdf8f}.rpl.none{background:#3a3d41;color:#bbb}
+.rc.old{border-left-color:#6e7681}.rc .reply{margin:6px 0 0}
+.rsec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#bbb;margin:12px 2px 4px;display:flex;gap:8px;align-items:baseline}
+.rsec span{text-transform:none;letter-spacing:0;color:var(--dim)}
+.chip.out{background:#5a2d2d;color:#ffc1bd}
+.was{margin-top:6px;font-size:11.5px;line-height:1.45;color:#e6c07b;background:#1e1e1e;border-radius:4px;padding:4px 8px}
+.was .reply{margin:4px 0 0;padding:0;background:none}
+.round{background:#2d2d30;border-radius:7px;padding:8px 10px;margin-top:10px;border-left:3px solid #8957e5;font-size:12.5px;line-height:1.5}
+.round .rl2{display:flex;gap:10px;flex-wrap:wrap;color:#ddd}.round .rl2 b{color:#fff}
+.slink{display:block;width:100%;text-align:left;font-size:12px;padding:2px 4px;border-radius:4px;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slink:hover{background:#37373d}
+.slink i{font-style:normal;font-weight:700;margin-right:5px}
 </style></head>
 <body>
 <div class="ide" id="ide">
@@ -311,12 +328,68 @@ FLOWS.forEach(fl => {
 })();
 const flowById = id => FLOWS.find(f => f.id === id);
 
-/* ---------- review state ---------- */
+/* ---------- fingerprints: what a "reviewed" mark is about ---------- */
+// A step's fingerprint hashes the code it points at, without line numbers: its changed lines, or the
+// lines themselves when it only points at unchanged code. A mark stays valid while the hash matches,
+// so a rebuild keeps the marks of steps whose code didn't change, even if that code moved.
+function h53(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+FLOWS.forEach(fl => fl.steps.forEach(st => {
+  st.key = fl.unmapped ? 'u:' + Object.keys(st.rowsBy)[0] : fl.id + '/' + st.id;
+  let txt = '';
+  Object.keys(st.rowsBy || {}).sort().forEach(p => {
+    const rows = [...new Set(st.rowsBy[p])].sort((a, b) => a - b).map(i => FILES[p].rows[i]), ch = rows.filter(r => r.t !== ' ');
+    txt += p + '\n' + (ch.length ? ch : rows).map(r => r.t + r.text).join('\n') + '\n\u0000';
+  });
+  st.fp = txt ? h53(txt) : 'e';
+}));
+const ALLSTEPS = FLOWS.flatMap(fl => fl.steps.map(st => [fl, st]));
+
+/* ---------- review state: this browser's storage + the last round (--prior) ---------- */
+const PRIOR = D.prior || null, ROUND = PRIOR ? (PRIOR.round || 1) + 1 : 1, LAST = ROUND - 1;
+const REPLIES = {}; (D.replies || []).forEach(r => { REPLIES[String(r.n)] = r; });
 const KEY = 'flowreview:' + D.repo + ':' + D.title;
-let RV = {}; try { RV = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+const load = (k, d) => { try { const v = localStorage.getItem(KEY + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+let RV = load('', {});   // step key -> fingerprint when marked reviewed; 0 = unmarked on purpose
+Object.keys(RV).forEach(k => {   // pre-rounds format {flow: {step: true}}: take those marks as about this build
+  if (!RV[k] || typeof RV[k] !== 'object') return;
+  const fl = flowById(k);
+  Object.entries(RV[k]).forEach(([sid, on]) => { const st = fl && fl.steps.find(x => x.id === sid); if (on && st) RV[st.key] = st.fp; });
+  delete RV[k];
+});
+if (PRIOR) {
+  const pr = PRIOR.reviewed || {}, steps = PRIOR.steps || {};
+  ALLSTEPS.forEach(([, st]) => {
+    const loc = RV[st.key], was = pr[st.key];
+    if (loc === undefined) { if (was !== undefined) RV[st.key] = was; }
+    else if (loc !== 0 && loc !== st.fp && was === st.fp) RV[st.key] = was;
+  });
+  // a step renamed or moved to another flow keeps its mark when its code is the same
+  const seen = new Set(Object.values(pr).filter(v => v && v !== 'e'));
+  ALLSTEPS.forEach(([, st]) => { if (RV[st.key] === undefined && !(st.key in steps) && seen.has(st.fp)) RV[st.key] = st.fp; });
+}
+const PRIOR_FPS = new Set(Object.values((PRIOR && PRIOR.steps) || {}));
 const saveRV = () => { try { localStorage.setItem(KEY, JSON.stringify(RV)); } catch (e) {} };
-const isRv = (fl, st) => !!(RV[fl.id] && RV[fl.id][st.id]);
-function toggleRv(fl, st) { RV[fl.id] = RV[fl.id] || {}; RV[fl.id][st.id] = !RV[fl.id][st.id]; saveRV(); renderAllButCode(); }
+const isRv = (fl, st) => RV[st.key] === st.fp;
+function toggleRv(fl, st) { RV[st.key] = isRv(fl, st) ? 0 : st.fp; saveRV(); renderAllButCode(); renderOverview(); }
+// what happened to a step that isn't reviewed: 'stale' (you reviewed it, its code changed since),
+// 'changed' (changed since last round), 'new' (not in last round), or ''
+function since(st) {
+  if (RV[st.key] === st.fp) return '';
+  if (typeof RV[st.key] === 'string') return 'stale';
+  if (!PRIOR) return '';
+  const was = (PRIOR.steps || {})[st.key];
+  if (was === undefined) return PRIOR_FPS.has(st.fp) ? '' : 'new';
+  return was !== st.fp ? 'changed' : '';
+}
+const SINCE = {stale: ['↻', '#d18616', 'Changed since you reviewed it. Look again.'],
+  changed: ['↻', '#d18616', `Changed since round ${LAST}.`], new: ['+', '#8957e5', `New since round ${LAST}.`]};
+saveRV();
 
 /* ---------- state ---------- */
 const S = {flow: null, step: null, file: null, focus: true, only: false, collapsed: new Set(), blockIdx: 0};
@@ -478,10 +551,10 @@ $('onlyf').onclick = () => { S.only = !S.only; $('onlyf').classList.toggle('on',
 function renderLib() {
   $('nflows').textContent = FLOWS.filter(f => !f.unmapped).length + ' flows';
   $('cards').innerHTML = FLOWS.map((fl, i) => {
-    const done = fl.steps.filter(s => isRv(fl, s)).length, files = Object.keys(fl.hits).length;
+    const done = fl.steps.filter(s => isRv(fl, s)).length, files = Object.keys(fl.hits).length, again = fl.steps.filter(s => since(s)).length;
     return `<button class="card${fl.id === S.flow ? ' on' : ''}${fl.unmapped ? ' unm' : ''}" data-flow="${esc(fl.id)}" style="--fc:${fl.color}" title="${esc(fl.why || '')}">
       <div class="cn"><span class="em">${fl.emoji}</span>${fl.unmapped ? '' : `<span style="color:var(--fc);font-weight:700">${i + 1}</span> `}${esc(fl.name)}</div>
-      <div class="cm" title="${fl.steps.length} ${fl.unmapped ? 'files' : 'steps'}${fl.unmapped ? '' : ', ' + files + ' files'}"><span class="mini"><i style="width:${fl.steps.length ? done / fl.steps.length * 100 : 0}%"></i></span>${done}/${fl.steps.length}</div></button>`;
+      <div class="cm" title="${fl.steps.length} ${fl.unmapped ? 'files' : 'steps'}${fl.unmapped ? '' : ', ' + files + ' files'}">${again ? `<span class="again" title="${again} step${again > 1 ? 's' : ''} changed or new since you reviewed">↻${again}</span>` : ''}<span class="mini"><i style="width:${fl.steps.length ? done / fl.steps.length * 100 : 0}%"></i></span>${done}/${fl.steps.length}</div></button>`;
   }).join('');
 }
 $('cards').onclick = e => { const c = e.target.closest('.card'); if (c) selectFlow(c.dataset.flow); };
@@ -554,9 +627,9 @@ function renderChart() {
     if (e[2]) s += `<text class="elab" x="${lx + 4}" y="${ly + 3}">${esc(e[2])}</text>`;
   });
   fl.steps.forEach((st, i) => {
-    const p = L.pos[st.id], on = st.id === S.step, rv = isRv(fl, st), ch = st.change || 'changed';
+    const p = L.pos[st.id], on = st.id === S.step, rv = isRv(fl, st), ch = st.change || 'changed', sn = SINCE[since(st)];
     const fill = ch === 'same' ? '#2b2b2e' : alpha(c, on ? .3 : .15);
-    const stroke = rv ? '#3fb950' : ch === 'same' ? '#555' : c;
+    const stroke = rv ? '#3fb950' : sn ? sn[1] : ch === 'same' ? '#555' : c;
     const lines = wrap(st.label, 21), ty = p.y + H / 2 - (lines.length - 1) * 6.5 + 4;
     s += `<g class="node ${ch}${on ? ' on' : ''}" data-step="${esc(st.id)}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"><title>${esc(st.note || st.label)}</title>${shape(st.kind, p.x, p.y, W, H)}
       <circle cx="${p.x + 15}" cy="${p.y + H / 2}" r="9" fill="${ch === 'same' ? '#444' : c}" stroke="none"/>
@@ -565,6 +638,7 @@ function renderChart() {
       <text x="${p.x + W - 8}" y="${p.y + 13}" text-anchor="end" font-size="10" fill="${c}" stroke="none">${KIND[st.kind] || ''}</text>
       ${ch === 'new' ? `<g stroke="none"><rect x="${p.x + W - 30}" y="${p.y - 7}" width="30" height="13" rx="6" fill="#2ea043"/><text x="${p.x + W - 15}" y="${p.y + 3}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">NEW</text></g>` : ''}
       ${rv ? `<g stroke="none"><circle cx="${p.x + 4}" cy="${p.y + 3}" r="8" fill="#2ea043"/><text x="${p.x + 4}" y="${p.y + 7}" text-anchor="middle" font-size="10" fill="#fff">✓</text></g>` : ''}
+      ${sn ? `<g stroke="none" class="sn"><title>${esc(sn[2])}</title><circle cx="${p.x + 4}" cy="${p.y + 3}" r="8" fill="${sn[1]}"/><text x="${p.x + 4}" y="${p.y + 7}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${sn[0]}</text></g>` : ''}
     </g>`;
   });
   $('svgw').innerHTML = s + '</svg>';
@@ -579,11 +653,12 @@ function renderIns() {
   const fl = curFlow(), st = curStep();
   if (!fl) { $('ins').innerHTML = ''; return; }
   if (!st) { $('ins').innerHTML = `<div class="nt">Click a block in the chart to see the code it touches.</div>`; return; }
-  const i = fl.steps.indexOf(st), ch = st.change || 'changed', rv = isRv(fl, st);
+  const i = fl.steps.indexOf(st), ch = st.change || 'changed', rv = isRv(fl, st), sn = SINCE[since(st)];
   const refs = fl.unmapped ? Object.keys(st.rowsBy).map(p => `<button class="ref" data-file="${esc(p)}">${esc(base(p))}</button>`)
     : (st.refs || []).map(r => `<button class="ref" data-file="${esc(r.file)}" data-line="${r.lines[0]}" data-side="${r.side || ''}" title="${esc(r.file)}">${esc(base(r.file))}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? '–' + r.lines[1] : ''}</button>`);
   $('ins').style.setProperty('--fc', fl.color);
   $('ins').innerHTML = `<div class="meta"><span style="color:${fl.color}">${KIND[st.kind] || '●'} ${esc(st.kind || 'step')}</span><span class="chip ${ch}">${ch.toUpperCase()}</span><span style="margin-left:auto">step ${i + 1} / ${fl.steps.length}</span></div>
+    ${sn ? `<div class="snb" style="--sc:${sn[1]}">${sn[0]} ${esc(sn[2])}</div>` : ''}
     <div class="it">${esc(st.label)}</div><div class="nt">${md(st.note || '')}</div>${exBox(st.example)}
     ${st.check ? `<div class="nt" style="margin-top:6px"><b style="color:${fl.color}">Check:</b> ${md(st.check)}</div>` : ''}
     <div class="refs">${refs.join('')}</div>
@@ -614,9 +689,10 @@ function stepBy(d) { const fl = curFlow(); if (!fl) return; const i = fl.steps.f
 function renderAllButCode() { renderLib(); renderChart(); renderIns(); renderTree(); renderTop(); }
 function renderTop() {
   let all = 0, done = 0; FLOWS.forEach(fl => { if (fl.unmapped) return; all += fl.steps.length; done += fl.steps.filter(s => isRv(fl, s)).length; });
-  $('progt').textContent = `${done}/${all} steps reviewed`; $('progb').style.width = (all ? done / all * 100 : 0) + '%';
+  const again = ALLSTEPS.filter(([, s]) => since(s) === 'stale' || since(s) === 'changed').length;
+  $('progt').textContent = `${done}/${all} steps reviewed` + (again ? ` · ↻ ${again} to look at again` : ''); $('progb').style.width = (all ? done / all * 100 : 0) + '%';
   const fl = curFlow(), st = curStep();
-  $('foot').innerHTML = `<span>⎇ ${esc(D.branch)}</span><span>${D.files.filter(f => f.status !== '·').length} files · +${D.files.reduce((a, f) => a + f.add, 0)} −${D.files.reduce((a, f) => a + f.del, 0)}</span>` +
+  $('foot').innerHTML = (PRIOR ? `<span title="Review round: marks, test results and comments carried over from round ${LAST}">● Round ${ROUND}</span>` : '') + `<span>⎇ ${esc(D.branch)}</span><span>${D.files.filter(f => f.status !== '·').length} files · +${D.files.reduce((a, f) => a + f.add, 0)} −${D.files.reduce((a, f) => a + f.del, 0)}</span>` +
     (fl ? `<span>${fl.emoji} ${esc(fl.name)}${st ? ' › ' + esc(st.label) : ''}</span>` : '') +
     `<span class="k2">drag + to comment · ←/→ step · r reviewed · 1–9 flow · ▲▼ [ ] block · f focus</span>`;
 }
@@ -632,9 +708,37 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- review comments ---------- */
-let CM = [], OVERALL = '';
-try { CM = JSON.parse(localStorage.getItem(KEY + ':comments') || '[]'); OVERALL = localStorage.getItem(KEY + ':overall') || ''; } catch (e) {}
-CM = CM.filter(c => FILES[c.file] && FILES[c.file].rows[c.b]);   // drop comments a rebuilt diff no longer has
+let CM = load(':comments', []), OVERALL = '';
+try { OVERALL = localStorage.getItem(KEY + ':overall') || ''; } catch (e) {}
+const codeOf = (p, a, b) => FILES[p].rows.slice(a, b + 1).filter(r => r.t !== 'gap').map(r => r.text);
+// where a comment's code is in this build: the same rows, else the same lines found nearest to where they were;
+// null when that code is gone (the comment is "outdated")
+function anchorOf(c) {
+  const f = FILES[c.file]; if (!f) return null;
+  if (!c.code) return f.rows[c.b] ? [c.a, c.b] : null;   // comment from before rounds
+  const want = c.code.join('\n');
+  if (f.rows[c.b] && codeOf(c.file, c.a, c.b).join('\n') === want) return [c.a, c.b];
+  const nz = [], L = c.code.length; let best = null;
+  f.rows.forEach((r, i) => { if (r.t !== 'gap') nz.push(i); });
+  for (let m = 0; m + L <= nz.length; m++) {
+    let ok = true;
+    for (let k = 0; k < L && ok; k++) ok = f.rows[nz[m + k]].text === c.code[k];
+    if (ok && (!best || Math.abs(nz[m] - c.a) < Math.abs(best[0] - c.a))) best = [nz[m], nz[m + L - 1]];
+  }
+  return best;
+}
+const sentIds = new Set(((PRIOR && PRIOR.comments) || []).map(c => c.id));
+CM = CM.filter(c => !sentIds.has(c.id));   // sent last round: they show as last round's comments now
+((PRIOR && PRIOR.drafts) || []).forEach(c => { if (!CM.some(x => x.id === c.id)) CM.push(c); });
+CM = CM.filter(c => {
+  const at = anchorOf(c);
+  if (at) { c.a = at[0]; c.b = at[1]; c.out = false; return true; }
+  c.out = true; return !!c.code;   // keep it, marked outdated; drop old-format ones
+});
+// last round's comments, each with the agent's reply when flows.json has one
+const OLD = ((PRIOR && PRIOR.comments) || []).map(c => Object.assign({}, c, {at: anchorOf(c), reply: REPLIES[String(c.n)]}));
+const RPL = {fixed: '✓ Fixed', replied: '↩ Replied', question: '? Question'};
+const replyHtml = r => `<div class="reply">${r ? `<span class="rpl ${esc(r.status)}">${RPL[r.status] || esc(r.status)}</span>${md(r.text || '')}` : '<span class="rpl none">No answer</span>'}</div>`;
 const saveCM = () => { try { localStorage.setItem(KEY + ':comments', JSON.stringify(CM)); localStorage.setItem(KEY + ':overall', OVERALL); } catch (e) {} };
 const LANG = {php: 'php', py: 'python', js: 'javascript', ts: 'typescript', json: 'json', md: 'markdown', yml: 'yaml', yaml: 'yaml', sh: 'bash', html: 'html', css: 'css', sql: 'sql'};
 const selRange = () => S.sel ? [Math.min(S.sel.a, S.sel.b), Math.max(S.sel.a, S.sel.b)] : null;
@@ -660,7 +764,7 @@ function contextOf(p, a, b) {
   };
   return scan(curFlow()) || FLOWS.map(scan).find(Boolean) || '';
 }
-function commentRows(p) { const s = new Set(); CM.forEach(c => { if (c.file === p) for (let i = c.a; i <= c.b; i++) s.add(i); }); return s; }
+function commentRows(p) { const s = new Set(); CM.forEach(c => { if (c.file === p && !c.out) for (let i = c.a; i <= c.b; i++) s.add(i); }); return s; }
 function composer(text, label, editing) {
   return `<div class="composer"><div class="ch"><b>💬 ${editing ? 'Edit comment' : 'Comment'} · ${esc(base(S.file))}:${esc(label)}</b></div>
     <textarea id="cbox" placeholder="Leave a comment. Ctrl+Enter saves, Esc cancels.">${esc(text)}</textarea>
@@ -668,7 +772,10 @@ function composer(text, label, editing) {
 }
 function afterRow(p, i) {
   let h = '';
-  CM.filter(c => c.file === p && c.b === i).forEach(c => {
+  OLD.filter(o => o.at && o.file === p && o.at[1] === i).forEach(o => {
+    h += `<div class="cmt old"><div class="ch"><b>Round ${LAST} · #${o.n} ${esc(o.label)}</b><span class="sp"></span><button data-act="follow" data-id="${esc(o.id)}">follow up</button></div><div class="cb">${esc(o.text)}</div>${replyHtml(o.reply)}</div>`;
+  });
+  CM.filter(c => c.file === p && c.b === i && !c.out).forEach(c => {
     h += S.editing === c.id ? composer(c.text, c.label, true)
       : `<div class="cmt"><div class="ch"><b>💬 ${esc(c.label)}</b>${c.ctx ? `<span>${esc(c.ctx)}</span>` : ''}<span class="sp"></span><button data-act="edit" data-id="${c.id}">edit</button><button data-act="del" data-id="${c.id}">delete</button></div><div class="cb">${esc(c.text)}</div></div>`;
   });
@@ -685,7 +792,7 @@ function focusComposer() {
 function addComment() {
   const t = ($('cbox') || {}).value || '', r = selRange(); if (!t.trim() || !r) return;
   const p = S.sel.file;
-  CM.push({id: 'c' + Date.now().toString(36), file: p, a: r[0], b: r[1], label: rangeLabel(p, r[0], r[1]), ctx: contextOf(p, r[0], r[1]), snippet: snippetOf(p, r[0], r[1]), text: t.trim()});
+  CM.push({id: 'c' + Date.now().toString(36), file: p, a: r[0], b: r[1], label: rangeLabel(p, r[0], r[1]), ctx: contextOf(p, r[0], r[1]), snippet: snippetOf(p, r[0], r[1]), code: codeOf(p, r[0], r[1]), text: t.trim()});
   CM.sort((x, y) => x.file.localeCompare(y.file) || x.a - y.a);
   S.sel = null; S.composing = false; saveCM(); afterComments();
 }
@@ -696,7 +803,13 @@ function cmAction(act, id) {
   else if (act === 'edit' && c) { S.editing = id; S.composing = false; S.sel = null; S.file = c.file; renderTree(); renderCode(c.a); renderReview(); return; }
   else if (act === 'save') { const e = CM.find(x => x.id === S.editing), t = ($('cbox') || {}).value || ''; if (e && t.trim()) e.text = t.trim(); S.editing = null; saveCM(); }
   else if (act === 'del') { CM = CM.filter(x => x.id !== id); saveCM(); }
-  else if (act === 'goto' && c) { S.file = c.file; renderTree(); renderCode(c.a); return; }
+  else if (act === 'goto' && c) { if (FILES[c.file]) { S.file = c.file; renderTree(); renderCode(c.out ? 'keep' : c.a); } return; }
+  else if (act === 'follow' || act === 'gold') {
+    const o = OLD.find(x => x.id === id); if (!o || !FILES[o.file]) return;
+    S.file = o.file; S.editing = null;
+    if (act === 'follow' && o.at) { S.sel = {file: o.file, a: o.at[0], b: o.at[1]}; S.composing = true; }
+    renderTree(); renderCode(o.at ? o.at[0] : 'keep'); return;
+  }
   afterComments();
 }
 function afterComments() { renderCode('keep'); renderTree(); renderReview(); }
@@ -746,28 +859,38 @@ $('cmtb').onclick = () => setTab('r');
 function renderReview() {
   const files = [...new Set(CM.map(c => c.file))], plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   $('ncm').textContent = CM.length || ''; $('cmtb').textContent = '💬 ' + CM.length;
-  let h = `<div class="rh"><b>Your review</b><span>${plural(CM.length, 'comment')} · ${plural(files.length, 'file')}</span></div><div class="rl">`;
+  let h = `<div class="rh"><b>Your review${PRIOR ? ` · round ${ROUND}` : ''}</b><span>${plural(CM.length, 'comment')} · ${plural(files.length, 'file')}</span></div><div class="rl">`;
   if (!CM.length) h += `<div class="empty2">No comments yet.<br><br>Click or drag the <b>+</b> next to the line numbers (shift-click extends), or select code and click <b>💬 Comment</b>.</div>`;
   let n = 0;
   files.forEach(p => {
     h += `<div class="rf">${icon(p)}<span title="${esc(p)}">${esc(p)}</span></div>`;
     CM.filter(c => c.file === p).forEach(c => {
       n++;
-      h += `<div class="rc" data-act="goto" data-id="${c.id}"><div class="rch"><span class="num">${n}</span><span class="lbl">${esc(c.label)}</span>${c.ctx ? `<span class="ctx" title="${esc(c.ctx)}">${esc(c.ctx)}</span>` : ''}</div>
+      h += `<div class="rc" data-act="goto" data-id="${c.id}"><div class="rch"><span class="num">${n}</span><span class="lbl">${esc(c.label)}</span>${c.out ? '<span class="chip out" title="The code this comment was on changed in a rebuild. It still goes into the prompt.">OUTDATED</span>' : ''}${c.ctx ? `<span class="ctx" title="${esc(c.ctx)}">${esc(c.ctx)}</span>` : ''}</div>
         <pre class="snip">${esc(c.snippet.slice(0, 3).join('\n'))}</pre><div class="rct">${esc(c.text)}</div>
-        <div class="rca"><button data-act="edit" data-id="${c.id}">edit</button><button data-act="del" data-id="${c.id}">delete</button></div></div>`;
+        <div class="rca">${c.out ? '' : `<button data-act="edit" data-id="${c.id}">edit</button>`}<button data-act="del" data-id="${c.id}">delete</button></div></div>`;
     });
   });
+  if (OLD.length) {
+    const ans = OLD.filter(o => o.reply).length;
+    h += `<div class="rsec">Round ${LAST}<span>${ans}/${OLD.length} answered</span></div>`;
+    OLD.forEach(o => {
+      h += `<div class="rc old" data-act="gold" data-id="${esc(o.id)}"><div class="rch"><span class="num" style="background:#6e7681">${o.n}</span><span class="lbl">${esc(base(o.file))} ${esc(o.label)}</span>${o.at ? '' : '<span class="chip out" title="That code changed">CODE CHANGED</span>'}</div>
+        <div class="rct" style="color:#bdbdbd">${esc(o.text)}</div>${replyHtml(o.reply)}
+        ${o.at ? `<div class="rca"><button data-act="follow" data-id="${esc(o.id)}">follow up</button></div>` : ''}</div>`;
+    });
+  }
   const fails = failedTests().length, can = CM.length || OVERALL.trim() || fails ? '' : 'disabled';
   h += `</div><div class="rs"><textarea id="overall" placeholder="Overall comment (optional)">${esc(OVERALL)}</textarea>
     ${fails ? `<div class="rfail">+ ${fails} failed manual check${fails > 1 ? 's' : ''} (from the Tests tab) go into the prompt.</div>` : ''}
-    <div class="rsa"><button data-act="clear" ${CM.length ? '' : 'disabled'}>Clear all</button><span class="sp"></span><button data-act="preview" ${can}>Preview</button><button class="pri" id="submitb" data-act="submit" ${can}>Submit · copy prompt</button></div></div>`;
+    <div class="rsa"><button data-act="clear" ${CM.length ? '' : 'disabled'}>Clear all</button><button data-act="state" title="Copy your progress (reviewed steps, test results, draft comments) so the agent can carry it into a rebuilt page without a Submit">Copy state</button><span class="sp"></span><button data-act="preview" ${can}>Preview</button><button class="pri" id="submitb" data-act="submit" ${can}>Submit · copy prompt</button></div></div>`;
   $('revPane').innerHTML = h;
 }
 $('revPane').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const act = b.dataset.act;
   if (act === 'submit') return submitReview();
+  if (act === 'state') return copyState();
   if (act === 'preview') return showModal(buildPrompt(), 'Prompt preview', 'This is what Submit copies.');
   if (act === 'clear') {
     if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Click again to clear'; setTimeout(() => renderReview(), 2500); return; }
@@ -801,7 +924,29 @@ function buildPrompt() {
     t += `\n**F${k + 1}. ${x.title}**${x.covers && x.covers.length ? ` (${x.covers.join(', ')})` : ''}\n`
       + (x.steps || []).map((s, i) => `${i + 1}. ${s}\n`).join('') + `- Expected: ${x.expect || ''}\n- What happened: ${(TS[x.id] || {}).note || '(no note)'}\n`;
   });
-  return t;
+  return t + `\n---\n\nWhen you rebuild the flow-review page for this review (now, or when I ask), keep my progress: `
+    + `save the \`flow-review-state\` block below to a file and pass it to \`build.py build --prior <file>\`. `
+    + `Keep the flow and step ids of flows that are still the same. Add a \`replies\` list to flows.json with one entry per comment and failed check, `
+    + `e.g. \`{"n": 1, "status": "fixed", "text": "Key is now per attempt."}\` (\`n\` is the comment number, or "F1" for a failed check; status is fixed, replied or question).\n\n`
+    + stateBlock(true) + '\n';
+}
+// the review's progress as JSON, for build.py --prior. sent=true: the comments were sent in a prompt
+// (they come back as last round's comments with replies); false: they are still drafts
+function stateBlock(sent) {
+  const o = {v: 1, round: ROUND, title: D.title, base: D.base, base_sha: D.base_sha, steps: {}, reviewed: {}, tests: {}};
+  ALLSTEPS.forEach(([fl, st]) => { o.steps[st.key] = st.fp; if (isRv(fl, st)) o.reviewed[st.key] = st.fp; });
+  (D.tests || []).forEach(t => { const v = TS[t.id]; if (v && v.s) o.tests[t.id] = {s: v.s, note: v.note || '', fp: v.fp}; });
+  const pick = c => ({id: c.id, file: c.file, a: c.a, b: c.b, label: c.label, ctx: c.ctx, text: c.text, code: c.code || codeOf(c.file, c.a, c.b)});
+  if (sent) {
+    o.comments = CM.map((c, k) => Object.assign({n: k + 1}, pick(c)));
+    o.failed = failedTests().map((t, k) => ({f: k + 1, id: t.id, title: t.title, note: (TS[t.id] || {}).note || ''}));
+  } else o.drafts = CM.map(c => Object.assign(pick(c), {snippet: c.snippet}));
+  return '```flow-review-state\n' + JSON.stringify(o) + '\n```';
+}
+async function copyState() {
+  const txt = `My flow-review progress. When you rebuild the page, save this block to a file and pass it to \`build.py build --prior <file>\`.\n\n` + stateBlock(false);
+  if (await copyText(txt)) toast('Copied your progress. Paste it to your agent with the rebuild request.');
+  else showModal(txt, 'Copy your progress', "This page can't reach the clipboard. The text is selected: press Ctrl+C.");
 }
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
@@ -838,6 +983,14 @@ function renderOverview() {
   const pct = changed ? Math.round((changed - unRows) / changed * 100) : 100;
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   let h = `<div class="ov"><div class="stats">${stat(D.files.filter(f => f.status !== '·').length, 'files')}${stat('+' + D.files.reduce((a, f) => a + f.add, 0), 'lines added')}${stat('−' + D.files.reduce((a, f) => a + f.del, 0), 'lines removed')}${stat(FLOWS.filter(f => !f.unmapped).length, 'flows')}${stat(pct + '%', 'changes in a flow')}${stat((D.tests || []).length, 'manual checks')}</div>`;
+  if (PRIOR) {
+    const by = {stale: [], changed: [], new: []}; let kept = 0;
+    ALLSTEPS.forEach(([fl, st]) => { const k = since(st); if (k) by[k].push([fl, st]); else if (isRv(fl, st)) kept++; });
+    const look = by.stale.concat(by.changed), ans = OLD.filter(o => o.reply).length;
+    const link = ([fl, st], k) => `<button class="slink" data-gostep="${esc(fl.id)}|${esc(st.id)}"><i style="color:${SINCE[k][1]}">${SINCE[k][0]}</i>${fl.emoji} ${esc(fl.name)} › ${esc(st.label)}</button>`;
+    h += `<div class="round"><b>Round ${ROUND}</b> · since round ${LAST}:<div class="rl2"><span><b>${kept}</b> steps still reviewed</span><span style="color:#f0a84a"><b>${look.length}</b> changed</span><span style="color:#b89cf5"><b>${by.new.length}</b> new</span>${OLD.length ? `<span><b>${ans}/${OLD.length}</b> comments answered</span>` : ''}</div>`
+      + (look.length || by.new.length ? `<div style="margin-top:6px">${look.map(x => link(x, since(x[1]))).join('')}${by.new.map(x => link(x, 'new')).join('')}</div>` : '') + `</div>`;
+  }
   h += `<h4>What was built</h4>` + (ov.built && ov.built.length ? `<ul class="built">${ov.built.map(b => `<li>${md(b)}</li>`).join('')}</ul>` : `<div class="rtx">${md(D.summary || 'No summary given.')}</div>`);
   h += `<h4>Requirements${ov.source ? `<span class="src">from ${md(ov.source)}</span>` : ''}</h4>`;
   if (!reqs.length) h += `<div class="rtx">No story, ACs or request were given for this change.</div>`;
@@ -853,9 +1006,18 @@ function renderOverview() {
   $('ovPane').innerHTML = h + '</div>';
 }
 
-let TS = {};
-try { TS = JSON.parse(localStorage.getItem(KEY + ':tests') || '{}'); } catch (e) {}
+// a test result is about the code of its flow (all flows when it names none); it resets when that code changes
+const testFp = t => { const fl = t.flow && flowById(t.flow); return h53((fl ? fl.steps : ALLSTEPS.map(x => x[1])).map(s => s.fp).join(',')); };
+let TS = load(':tests', {});
+Object.entries((PRIOR && PRIOR.tests) || {}).forEach(([id, v]) => { if (!TS[id] || !TS[id].s) TS[id] = Object.assign({}, v); });
+(D.tests || []).forEach(t => {
+  const v = TS[t.id], fp = testFp(t); if (!v) return;
+  if (v.fp === undefined) v.fp = fp;   // result from before rounds: take it as about this build
+  else if (v.fp !== fp && v.s) TS[t.id] = {s: '', was: v.s, note: v.note, fp};
+});
 const saveTS = () => { try { localStorage.setItem(KEY + ':tests', JSON.stringify(TS)); } catch (e) {} };
+saveTS();
+const lastFail = t => ((PRIOR && PRIOR.failed) || []).find(x => x.id === t.id);
 const failedTests = () => (D.tests || []).filter(t => (TS[t.id] || {}).s === 'fail');
 function renderTests() {
   const T = D.tests || [], done = T.filter(t => TS[t.id] && TS[t.id].s).length, fails = failedTests().length;
@@ -866,12 +1028,18 @@ function renderTests() {
     h += `<div class="tc ${st.s || ''}"><div class="tc1"><span class="tn">${i + 1}</span><b>${md(t.title)}</b>${(t.covers || []).map(c => `<span class="cov">${esc(c)}</span>`).join('')}</div>
       ${t.setup ? `<div class="tl"><span>Setup</span>${md(t.setup)}</div>` : ''}
       ${t.steps && t.steps.length ? `<ol class="tsteps">${t.steps.map(s => `<li>${md(s)}</li>`).join('')}</ol>` : ''}
-      <div class="tl texp"><span>Expect</span>${md(t.expect || '')}</div>${exBox(t.example)}
+      <div class="tl texp"><span>Expect</span>${md(t.expect || '')}</div>${exBox(t.example)}${testHistory(t, st)}
       <div class="tact"><button class="p${st.s === 'pass' ? ' on' : ''}" data-tact="pass" data-t="${esc(t.id)}">✓ Pass</button><button class="f${st.s === 'fail' ? ' on' : ''}" data-tact="fail" data-t="${esc(t.id)}">✗ Fail</button>${flowLinks(t.flow ? [t.flow] : [])}</div>
       ${st.s === 'fail' ? `<textarea data-tnote="${esc(t.id)}" placeholder="What happened? This goes into the review prompt.">${esc(st.note || '')}</textarea>` : ''}</div>`;
   });
   $('testPane').innerHTML = h + '</div>';
   $('ntest').textContent = T.length ? `${done}/${T.length}` : '';
+}
+function testHistory(t, st) {
+  const lf = lastFail(t);
+  if (lf) return `<div class="was">✗ Failed in round ${LAST}${lf.note ? ': ' + esc(lf.note.replace(/[.\s]+$/, '')) : ''}${st.s ? '' : '. Run it again.'}${replyHtml(REPLIES['F' + lf.f])}</div>`;
+  if (st.was && !st.s) return `<div class="was">${st.was === 'pass' ? '✓ Passed' : '✗ Failed'} before, but the code it checks changed. Run it again.</div>`;
+  return '';
 }
 function testsMarkdown() {
   return `# Manual checks: ${D.title}\n` + (D.tests || []).map((t, i) => {
@@ -884,11 +1052,14 @@ $('testPane').addEventListener('click', async e => {
   const g = e.target.closest('[data-goflow]'); if (g) return goFlow(g.dataset.goflow);
   const b = e.target.closest('[data-tact]'); if (!b) return;
   if (b.dataset.tact === 'copy') { if (await copyText(testsMarkdown())) toast('Checklist copied.'); else showModal(testsMarkdown(), 'Manual checks', 'Press Ctrl+C.'); return; }
-  const id = b.dataset.t, cur = TS[id] || {};
-  TS[id] = Object.assign(cur, {s: cur.s === b.dataset.tact ? '' : b.dataset.tact}); saveTS(); renderTests(); renderReview();
+  const id = b.dataset.t, cur = TS[id] || {}, t = (D.tests || []).find(x => x.id === id);
+  TS[id] = Object.assign(cur, {s: cur.s === b.dataset.tact ? '' : b.dataset.tact, fp: testFp(t)}); saveTS(); renderTests(); renderReview();
 });
 $('testPane').addEventListener('input', e => { const id = e.target.dataset.tnote; if (!id) return; TS[id] = Object.assign(TS[id] || {}, {note: e.target.value}); saveTS(); });
-$('ovPane').addEventListener('click', e => { const g = e.target.closest('[data-goflow]'); if (g) goFlow(g.dataset.goflow); });
+$('ovPane').addEventListener('click', e => {
+  const g = e.target.closest('[data-goflow]'); if (g) return goFlow(g.dataset.goflow);
+  const s = e.target.closest('[data-gostep]'); if (s) { const [f, st] = s.dataset.gostep.split('|'); goFlow(f); selectStep(st, true); }
+});
 function goFlow(id) { setTab('f'); selectFlow(id); }
 
 /* drag the right sidebar's left edge to resize it; double-click resets */

@@ -51,9 +51,31 @@ _Flow: Declined card at checkout › charge(): paid or declined?_
 **F1. The retry can succeed** (AC1)
 - Expected: The order is `paid`, with one charge on the card.
 - What happened: Order went to failed. The gateway returned the cached decline.
+
+---
+
+When you rebuild the flow-review page for this review (now, or when I ask), keep my progress: ...
+
+```flow-review-state
+{"v":1,"round":1,"steps":{"checkout/charge":"1x4f…", ...},"reviewed":{...},"comments":[...]}
+```
 ````
 
-Paste it into Claude. It fixes or replies to each comment by number.
+Paste it into Claude. It fixes or replies to each comment by number. The block at the end is your progress for the next round (see below).
+
+### Review rounds
+
+Send the review, let Claude fix things, ask for the page again. **What you already reviewed stays reviewed** unless its code changed.
+
+![Round 2: the steps whose code changed show ↻, the rest keep their ✓](docs/rounds.png)
+
+- **The prompt carries your progress.** Submit ends with a small `flow-review-state` block. Claude passes it to `build.py --prior` when it rebuilds, so a new page in a new browser starts where you left off.
+- **A ✓ is tied to the code, not the line numbers.** Each step's mark stores a hash of the code it points at. A step stays reviewed while that code is the same, even if it moved. If the code changed, the step shows ↻ "changed since you reviewed it". Steps new this round show +.
+- **Comments come back answered.** Last round's comments show with Claude's reply (fixed, replied or question), inline when the code is still there. Click **follow up** to answer on the same lines.
+- **Tests:** a pass stays until the code of its flow changes. A failed check shows your note and Claude's reply, so you know to run it again.
+- **The Overview opens with a summary:** "9 steps still reviewed · 3 changed · 1 new · 1/1 comments answered", with links to each changed step.
+- **Commits in between are fine.** The rebuild reuses last round's base, so committed code stays in the review.
+- **Copy state** (Review tab) does the same without sending comments. Your drafts come back pinned to the same code, even if it moved.
 
 ## Install
 
@@ -100,6 +122,9 @@ python3 build.py index --repo <repo> [--base <ref>]
 
 # 2. write flows.json (see example/flows.example.json), then build
 python3 build.py build --repo <repo> --flows flows.json [--base <ref>] [--out page.html]
+
+# next round: the state block from the review prompt, saved to a file
+python3 build.py build --repo <repo> --flows flows.json --prior state.md
 ```
 
 `build` checks every ref against the diff:
@@ -149,7 +174,7 @@ git diff ──┐
 flows.json ┘
 ```
 
-`build.py` parses `git diff` and the untracked files. It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments and reviewed marks are saved in the browser's `localStorage`.
+`build.py` parses `git diff` and the untracked files. It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments, test results and reviewed marks are saved in the browser's `localStorage`, and travel to the next build through `--prior`.
 
 The script tag carries `data-cfasync="false"`. Without it, a page downloaded from a site behind Cloudflare Rocket Loader comes out blank, because Cloudflare rewrites the tag to load through its own loader.
 

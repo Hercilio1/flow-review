@@ -1,6 +1,6 @@
 ---
 name: flow-review
-description: Build an IDE-like code review page for a git repo's changes (uncommitted by default, or a whole branch). The page has an Overview (what was built, which requirements are covered), flow charts that highlight the exact code they touch, a Tests tab of manual checks, and PR-style comments that Submit copies as a prompt. Use when the user asks to "review my changes visually", for a "flow review", or to see the flows a diff touches.
+description: Build an IDE-like code review page for a git repo's changes (uncommitted by default, or a whole branch). The page has an Overview (what was built, which requirements are covered), flow charts that highlight the exact code they touch, a Tests tab of manual checks, and PR-style comments that Submit copies as a prompt. Use when the user asks to "review my changes visually", for a "flow review", or to see the flows a diff touches; also when they ask to update or rebuild the review page, or paste a prompt with a `flow-review-state` block (a next review round: keep what they already reviewed).
 ---
 
 # Flow review
@@ -26,6 +26,24 @@ You read the diff and write one `flows.json`. Then `build.py` turns the diff and
 5. **Show it.** In an Orca chat, put `::orca-visual{file="<file name>"}` on its own line. Past 500 KB (the script warns you), give the path to open in a browser instead.
 6. **Reply in a few lines:** the coverage, the requirements that are partial or missing, and the 2–4 `check` items that matter most. The review lives in the page.
 
+## Next rounds: rebuilding after a review
+
+A review prompt from the page (Submit) or a Copy state paste ends with a fenced ```` ```flow-review-state ```` block. It holds what the reviewer did: reviewed steps, test results, and the comments they sent (or drafts). When you rebuild the page for that review, carry it over:
+
+1. **Address the review first** if it has comments, as the prompt asks.
+2. **Save the block** to a file next to `flows.json`, outside the repo. The whole pasted prompt works too.
+3. **Update `flows.json`** for the new code:
+   - Fix the line ranges that moved.
+   - Keep the flow and step `id`s of steps that are still the same. A mark follows the step's id; a renamed step keeps its mark only if its code is identical.
+   - Add `replies`, one per comment and failed check from the prompt: `{"n": 1, "status": "fixed", "text": "Key is now per attempt."}`. `n` is the comment number, or `"F1"` for a failed check. `status` is `fixed`, `replied` or `question`. Keep `text` to one line.
+4. **Build with `--prior <file>`.** Leave `--base` off: the build reuses last round's base, so commits made in between don't drop code from the review. The build prints the round, what it carried over, and any comment that has no reply yet.
+
+On the page:
+- A step stays ✓ reviewed while its code is the same, even if that code moved.
+- A step whose code changed shows ↻ and "changed since you reviewed it". A step new this round shows +.
+- A passed test resets when its flow's code changes. A failed test shows its note from last round and your reply.
+- The Overview starts with what changed since last round, with links to each step.
+
 ## Writing the text
 
 Someone will scan every word in this page, so keep it short and plain:
@@ -50,11 +68,14 @@ Someone will scan every word in this page, so keep it short and plain:
    "edges": [["a", "b"], ["b", "c", "optional label"]]}],
  "tests": [{"id": "t1", "title": "what it proves", "covers": ["AC1"], "flow": "x",
             "setup": "data to have first", "steps": ["do this", "then this"], "expect": "what you should see",
-            "example": "optional"}]}
+            "example": "optional"}],
+ "replies": [{"n": 1, "status": "fixed|replied|question", "text": "one line"}]}
 ```
 
 - `refs` use new-side line numbers. Code that was only deleted takes `"side": "old"`. A ref to unchanged code shows those lines too. Prefer tight ranges.
 - `change: same` steps keep the path readable and are drawn dimmed.
+- `replies` only exists in a later round, with `--prior` (see Next rounds).
+- A test's `flow` also decides when a passed result resets: when any step of that flow changes. With no `flow`, any change resets it.
 
 ## The page
 
@@ -63,8 +84,9 @@ Someone will scan every word in this page, so keep it short and plain:
 - **Tests:** mark each check ✓ Pass or ✗ Fail. A failed check asks "what happened?", and Copy as checklist gives you markdown.
 - **Comments, as on a PR:** drag the `+` next to the line numbers (shift-click extends), or select code and click 💬 Comment.
 - **Submit** (Review tab) copies one prompt: every comment with its file, lines, code and flow, plus the failed checks with their notes. The prompt asks the agent to address or reply to each comment by number. When that prompt comes back to you, work through it item by item.
-- **Saved in the browser:** reviewed marks, comments and test results stay in localStorage, keyed by repo and title.
+- **Saved in the browser:** reviewed marks, comments and test results stay in localStorage, keyed by repo and title. To move them to a rebuilt page, use `--prior` (see Next rounds). The page also merges the browser's own copy.
+- **Copy state** (Review tab) copies the progress without sending comments, for a rebuild the reviewer asks for without a Submit. Its draft comments come back as drafts, pinned to the same code even if it moved; a draft whose code is gone is marked OUTDATED.
 - **Keys:** `←/→` step, `r` mark reviewed, `1–9` switch flow, `[ ]` jump between blocks, `f` toggle focus dimming.
-- `--base HEAD` (the default) covers staged, unstaged and untracked changes. `--base <ref>` covers everything since that ref. Unchanged code is folded to 4 lines around changes.
+- `--base HEAD` (the default without `--prior`) covers staged, unstaged and untracked changes. `--base <ref>` covers everything since that ref. Unchanged code is folded to 4 lines around changes.
 - To change the look, edit `viewer.html`. The build replaces `/*__DATA__*/null` in it with the page data.
 - **Every `<script>` tag must carry `data-cfasync="false"`.** Sites behind Cloudflare with Rocket Loader on rewrite script tags when a file is downloaded, and the saved page then renders empty. `build.py` adds the attribute to any tag missing it; keep it if you edit `viewer.html` or hand-patch a built page.
