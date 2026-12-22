@@ -20,10 +20,40 @@ def git(repo, *args):
                           errors="replace", check=True).stdout
 
 
+HEAD_REF = None     # --head: review base..HEAD_REF from git, without the working tree
+_TREE = None
+
+
+def read_lines(repo, path):
+    """A file's lines at --head (or on disk), or None when it isn't there or isn't text."""
+    try:
+        if HEAD_REF:
+            text = subprocess.run(["git", "-C", repo, "show", "%s:%s" % (HEAD_REF, path)], capture_output=True, check=True).stdout.decode("utf-8")
+        else:
+            with open(os.path.join(repo, path), encoding="utf-8") as fh:
+                text = fh.read()
+    except (subprocess.CalledProcessError, UnicodeDecodeError, OSError):
+        return None
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def exists(repo, path):
+    global _TREE
+    if not HEAD_REF:
+        return os.path.isfile(os.path.join(repo, path))
+    if _TREE is None:
+        _TREE = set(git(repo, "ls-tree", "-r", "--name-only", HEAD_REF).splitlines())
+    return path in _TREE
+
+
 def collect(repo, base):
-    """Return {path: {status, old, rows:[(t, o, n, text)]}} for the diff vs base plus untracked files."""
+    """Return {path: {status, old, rows:[(t, o, n, text)]}} for the diff vs base plus untracked files
+    (or, with --head, the diff between the two commits)."""
     files = {}
-    raw = git(repo, "diff", base, "-M", "--no-color", "--no-ext-diff", "-U%d" % MAX_FILE_LINES)
+    raw = git(repo, "diff", base, *([HEAD_REF] if HEAD_REF else []), "-M", "--no-color", "--no-ext-diff", "-U%d" % MAX_FILE_LINES)
     cur = None
     o = n = 0
     for line in raw.split("\n"):
@@ -54,7 +84,7 @@ def collect(repo, base):
         elif line.startswith(" "):
             cur["rows"].append((" ", o, n, line[1:])); o += 1; n += 1
     # deleted-file paths come through as a/X b/X; fine. Fix paths for deletes keyed by b/.
-    for path in git(repo, "ls-files", "--others", "--exclude-standard").splitlines():
+    for path in ([] if HEAD_REF else git(repo, "ls-files", "--others", "--exclude-standard").splitlines()):
         full = os.path.join(repo, path)
         try:
             with open(full, encoding="utf-8") as fh:
@@ -443,12 +473,11 @@ def composer_psr4(repo):
     except OSError:
         pass
     for cj in listed:
-        if not os.path.isfile(os.path.join(repo, cj)):
+        if not exists(repo, cj):
             continue
         try:
-            with open(os.path.join(repo, cj)) as fh:
-                data = json.load(fh)
-        except (OSError, ValueError):
+            data = json.loads("\n".join(read_lines(repo, cj) or []))
+        except ValueError:
             continue
         root = os.path.dirname(cj)
         for sect in ("autoload", "autoload-dev"):
@@ -532,6 +561,7 @@ def build_graph(repo, files):
                 if fqn.startswith(prefix + "\\"):
                     cands.append(os.path.join(d, fqn[len(prefix) + 1:].replace("\\", "/") + ".php"))
             # grep only for global (non-namespaced) legacy classes; a namespaced one is autoloaded or vendor code
+            cands = [c for c in cands if exists(repo, c)]
             if not cands and "\\" not in fqn and fqn not in PHP_BUILTINS and grep_budget[0] > 0:
                 grep_budget[0] -= 1
                 short = fqn.split("\\")[-1]
@@ -545,16 +575,12 @@ def build_graph(repo, files):
             mod = fqn.rsplit(".", 1)[0].replace(".", "/")
             cands = [mod + ".py", mod + "/__init__.py", "src/" + mod + ".py"]
         for c in cands:
-            full = os.path.join(repo, c)
-            if c in files or not os.path.isfile(full) or "/vendor/" in "/" + c:
+            c = c.split(":", 1)[1] if HEAD_REF and c.startswith(HEAD_REF + ":") else c
+            if c in files or "/vendor/" in "/" + c or not exists(repo, c):
                 continue
-            try:
-                with open(full, encoding="utf-8") as fh:
-                    text = fh.read().split("\n")
-            except (UnicodeDecodeError, OSError):
+            text = read_lines(repo, c)
+            if text is None:
                 continue
-            if text and text[-1] == "":
-                text.pop()
             o = outline_file(c, list(enumerate(text[:MAX_FILE_LINES], 1)))
             if not o:
                 continue
@@ -677,6 +703,8 @@ def load_prior(path):
 
 def resolve_base(args):
     """--base wins; else the base the prior round used (so commits in between don't shrink the diff); else HEAD."""
+    global HEAD_REF
+    HEAD_REF = getattr(args, "head", None)
     args.prior_state = load_prior(args.prior) if getattr(args, "prior", None) else None
     if args.base is None:
         sha = (args.prior_state or {}).get("base_sha")
@@ -722,15 +750,8 @@ def cmd_build(args):
         for st in fl.get("steps", []):
             for ref in st.get("refs", []):
                 path = ref.get("file", "")
-                full = os.path.join(args.repo, path)
-                if path not in files and os.path.isfile(full):
-                    try:
-                        with open(full, encoding="utf-8") as fh:
-                            lines = fh.read().split("\n")
-                    except (UnicodeDecodeError, OSError):
-                        continue
-                    if lines and lines[-1] == "":
-                        lines.pop()
+                lines = read_lines(args.repo, path) if path not in files else None
+                if lines is not None:
                     files[path] = {"status": "·", "old": path,
                                    "rows": [(" ", i + 1, i + 1, l) for i, l in enumerate(lines[:MAX_FILE_LINES])]}
     try:
@@ -812,9 +833,9 @@ def cmd_build(args):
                            "add": sum(1 for r in rows if r[0] == "+"), "del": sum(1 for r in rows if r[0] == "-"),
                            "segs": segs})
 
-    branch = git(args.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    branch = git(args.repo, "rev-parse", "--abbrev-ref", args.head or "HEAD").strip()
     data = {"title": spec.get("title") or branch, "summary": spec.get("summary", ""),
-            "repo": os.path.basename(os.path.realpath(args.repo)), "branch": branch, "base": args.base,
+            "repo": os.path.basename(os.path.realpath(args.repo)), "branch": branch, "base": args.base, "head": args.head,
             "base_sha": git(args.repo, "rev-parse", "--verify", "-q", args.base + "^{commit}").strip(),
             "prior": prior, "replies": replies, "graph": graph,
             "flows": spec.get("flows", []), "files": data_files,
@@ -859,6 +880,7 @@ def main():
         p.add_argument("--repo", default=".")
         p.add_argument("--base", help="diff base (default: last round's base with --prior, else HEAD = uncommitted changes)")
         p.add_argument("--prior", help="the flow-review-state block from the review prompt (a file)")
+        p.add_argument("--head", help="review --base..HEAD (commits) instead of the working tree, e.g. a PR without checking it out")
         if name == "build":
             p.add_argument("--flows", required=True)
             p.add_argument("--out", help="output .html (default: see module doc)")

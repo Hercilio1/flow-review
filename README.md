@@ -127,6 +127,9 @@ python3 build.py index --repo <repo> [--base <ref>]
 # 2. write flows.json (see example/flows.example.json), then build
 python3 build.py build --repo <repo> --flows flows.json [--base <ref>] [--out page.html]
 
+# a range of commits, from git only (a PR, without checking it out or touching your working tree)
+python3 build.py build --repo <repo> --flows flows.json --base main --head my-branch
+
 # next round: the state block from the review prompt, saved to a file
 python3 build.py build --repo <repo> --flows flows.json --prior state.md
 ```

@@ -983,7 +983,7 @@ $('revPane').addEventListener('input', e => {
 
 /* submit: the comments as a prompt, on the clipboard */
 function buildPrompt() {
-  const scope = D.base && D.base !== 'HEAD' ? `the changes against \`${D.base}\`` : 'the uncommitted changes';
+  const scope = D.head ? `the changes from \`${D.base}\` to \`${D.head}\`` : D.base && D.base !== 'HEAD' ? `the changes against \`${D.base}\`` : 'the uncommitted changes';
   let t = `Please work through my code review of ${scope} in \`${D.repo}\` (branch \`${D.branch}\`). `
     + `Each comment is pinned to a file and a line range (new-side line numbers; "old" means removed lines), with the code I selected.\n\n`
     + `For each comment, either:\n- address it: make the change, then say in one line what you changed; or\n`
