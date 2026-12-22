@@ -14,7 +14,7 @@ Click a step in a flow chart and the editor jumps to the exact lines behind it. 
 | --- | --- |
 | **Overview** | What the change does, in 3–5 bullets. Each AC or request is marked `covered`, `partial`, `missing` or `later`, with a short example. |
 | **Flows** | A library of flow charts (entry → decisions → data → output). Click a step: its code is highlighted and the rest dims. The inspector says what changed and what to check. |
-| **Tests** | Manual checks with real values: setup, steps, expected result. Mark each one pass or fail and add a note. |
+| **Tests** | Functional checks for you to run by hand (scenarios in the app, or a command and what to look at), not the unit tests the agent already ran. Real values: setup, steps, expected result. Commands to run show as code blocks with a Copy button. Mark each one pass or fail and add a note. |
 | **Review** | Your comments grouped by file, an overall note and **Submit · copy prompt**. |
 
 Around the tabs:

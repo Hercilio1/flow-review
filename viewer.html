@@ -187,13 +187,16 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
 .tl0{padding:0 10px 12px}
 .tc{background:#2d2d30;border-radius:7px;padding:9px 11px;margin-bottom:7px;border-left:3px solid #555}
 .tc.pass{border-left-color:#2ea043}.tc.fail{border-left-color:#f85149}
-.tc1{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.tc1{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap;font-size:12.5px}.tc1>b{flex:1 1 200px;min-width:0}
 .tn{background:#3a3d41;border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700}
 .tc.pass .tn{background:#2ea043;color:#fff}.tc.fail .tn{background:#f85149;color:#fff}
 .cov{font:10px var(--mono);color:#9cdcfe;border:1px solid #3a5a75;border-radius:8px;padding:0 5px}
 .tl{font-size:12px;line-height:1.5;color:#cfcfcf;margin-top:5px}.tl>span{font-size:10px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
 .tsteps{margin:5px 0 0;padding-left:20px;font-size:12px;line-height:1.55;color:#ddd}
-.tl.texp{color:#e6e6e6}
+.tl.texp{color:#e6e6e6}.tl code,.tsteps code{word-break:break-all}
+.cblk{position:relative;margin:5px 0;background:#1b1b1d;border:1px solid #333;border-radius:5px}
+.cblk pre{margin:0;padding:6px 60px 6px 9px;font:11.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;color:#d4d4d4}
+.ccopy{position:absolute;top:4px;right:4px;font-size:10.5px;padding:1px 8px;border-radius:4px;background:#3a3d41;color:#ddd}.ccopy:hover{background:#4a4d52;color:#fff}.ccopy.ok{background:#1f6f3a;color:#fff}
 .tact{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .tact button{font-size:11.5px;padding:3px 10px;border-radius:6px;background:#3a3d41}.tact button:hover{background:#45494e}
 .tact button.on.p{background:#2ea043;color:#fff}.tact button.on.f{background:#da3633;color:#fff}
@@ -1417,16 +1420,38 @@ const saveTS = () => { try { localStorage.setItem(KEY + ':tests', JSON.stringify
 saveTS();
 const lastFail = t => ((PRIOR && PRIOR.failed) || []).find(x => x.id === t.id);
 const failedTests = () => (D.tests || []).filter(t => (TS[t.id] || {}).s === 'fail');
+// test text with copyable code: ```fenced``` blocks, and a command written as `inline code` (a whole step, or one
+// that starts with a command) becomes a block with a Copy button; short code (names, paths) stays inline
+const CMDISH = /^(docker|podman|kubectl|php|python3?|pip|uv|pytest|node|npm|npx|yarn|pnpm|git|gh|curl|wget|http|mysql|mariadb|psql|sqlite3|redis-cli|bash|sh|make|composer|cargo|go|vendor\/bin|\.{0,2}\/|cd|export|SELECT|INSERT|UPDATE|DELETE|WITH)\b/i;
+let CODES = [];
+const codeBlock = c => { CODES.push(c); return `<div class="cblk"><button class="ccopy" data-code="${CODES.length - 1}" title="Copy">Copy</button><pre>${esc(c)}</pre></div>`; };
+function mdx(t) {
+  t = String(t || ''); let out = '', l = 0, m;
+  const prose = x => {
+    const parts = []; let k = 0;
+    x.replace(/`([^`\n]+)`/g, (all, c, off) => {
+      const whole = !x.slice(0, off).trim() && /^[\s.:;]*$/.test(x.slice(off + all.length));
+      if (whole || (CMDISH.test(c.trim()) && c.trim().length > 15)) { parts.push(md(x.slice(k, off).replace(/[\s:]+$/, m => m.includes(':') ? ':' : ''))); parts.push(codeBlock(c.trim())); k = off + all.length; }
+      return all;
+    });
+    const rest = x.slice(k); parts.push(/^[\s.;]*$/.test(rest) && k ? '' : md(rest));
+    return parts.join('');
+  };
+  const re = /```[\w-]*[ \t]*\n?([\s\S]*?)\n?```/g;
+  while ((m = re.exec(t))) { out += prose(t.slice(l, m.index)) + codeBlock(m[1]); l = re.lastIndex; }
+  return out + prose(t.slice(l));
+}
 function renderTests() {
+  CODES = [];
   const T = D.tests || [], done = T.filter(t => TS[t.id] && TS[t.id].s).length, fails = failedTests().length;
   let h = `<div class="tph"><b>Manual checks</b><span>${done}/${T.length} done${fails ? ` · ${fails} failed` : ''}</span>${T.length ? '<button data-tact="copy">Copy as checklist</button>' : ''}</div><div class="tl0">`;
   if (!T.length) h += `<div class="empty2">No manual checks in this build.</div>`;
   T.forEach((t, i) => {
     const st = TS[t.id] || {};
     h += `<div class="tc ${st.s || ''}"><div class="tc1"><span class="tn">${i + 1}</span><b>${md(t.title)}</b>${(t.covers || []).map(c => `<span class="cov">${esc(c)}</span>`).join('')}</div>
-      ${t.setup ? `<div class="tl"><span>Setup</span>${md(t.setup)}</div>` : ''}
-      ${t.steps && t.steps.length ? `<ol class="tsteps">${t.steps.map(s => `<li>${md(s)}</li>`).join('')}</ol>` : ''}
-      <div class="tl texp"><span>Expect</span>${md(t.expect || '')}</div>${exBox(t.example)}${testHistory(t, st)}
+      ${t.setup ? `<div class="tl"><span>Setup</span>${mdx(t.setup)}</div>` : ''}
+      ${t.steps && t.steps.length ? `<ol class="tsteps">${t.steps.map(s => `<li>${mdx(s)}</li>`).join('')}</ol>` : ''}
+      <div class="tl texp"><span>Expect</span>${mdx(t.expect || '')}</div>${exBox(t.example)}${testHistory(t, st)}
       <div class="tact"><button class="p${st.s === 'pass' ? ' on' : ''}" data-tact="pass" data-t="${esc(t.id)}">✓ Pass</button><button class="f${st.s === 'fail' ? ' on' : ''}" data-tact="fail" data-t="${esc(t.id)}">✗ Fail</button>${flowLinks(t.flow ? [t.flow] : [])}</div>
       ${st.s === 'fail' ? `<textarea data-tnote="${esc(t.id)}" placeholder="What happened? This goes into the review prompt.">${esc(st.note || '')}</textarea>` : ''}</div>`;
   });
@@ -1448,6 +1473,8 @@ function testsMarkdown() {
 }
 $('testPane').addEventListener('click', async e => {
   const g = e.target.closest('[data-goflow]'); if (g) return goFlow(g.dataset.goflow);
+  const cp = e.target.closest('[data-code]');
+  if (cp) { const c = CODES[+cp.dataset.code]; if (await copyText(c)) { cp.textContent = 'Copied'; cp.classList.add('ok'); setTimeout(() => { cp.textContent = 'Copy'; cp.classList.remove('ok'); }, 1400); } else showModal(c, 'Copy', 'Press Ctrl+C.'); return; }
   const b = e.target.closest('[data-tact]'); if (!b) return;
   if (b.dataset.tact === 'copy') { if (await copyText(testsMarkdown())) toast('Checklist copied.'); else showModal(testsMarkdown(), 'Manual checks', 'Press Ctrl+C.'); return; }
   const id = b.dataset.t, cur = TS[id] || {}, t = (D.tests || []).find(x => x.id === id);

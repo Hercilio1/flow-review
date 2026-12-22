@@ -343,7 +343,7 @@
    "flow": "checkout",
    "setup": "Test card `4000 0000 0000 9995` (insufficient funds).",
    "steps": [
-    "Check out with that card.",
+    "Check out with that card:\n```bash\ncurl -s -X POST localhost:8000/api/checkout -H 'Content-Type: application/json' -d '{\"order_id\": 1, \"card\": \"4000000000009995\"}'\n```",
     "Open the order in the admin."
    ],
    "expect": "Checkout answers `202` with `retry_in: 600`. The order is `payment_pending`."
@@ -371,7 +371,7 @@
    "flow": "checkout",
    "setup": "Test card `4000 0000 0000 9979` (stolen card).",
    "steps": [
-    "Check out with that card."
+    "Check out with that card: `curl -s -X POST localhost:8000/api/checkout -H 'Content-Type: application/json' -d '{\"order_id\": 2, \"card\": \"4000000000009979\"}'`"
    ],
    "expect": "`402` with the reason. Nothing is queued."
   },
