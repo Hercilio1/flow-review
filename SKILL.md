@@ -1,0 +1,69 @@
+---
+name: flow-review
+description: Build an IDE-like code review page for a git repo's changes (uncommitted by default, or a whole branch). The page has an Overview (what was built, which requirements are covered), flow charts that highlight the exact code they touch, a Tests tab of manual checks, and PR-style comments that Submit copies as a prompt. Use when the user asks to "review my changes visually", for a "flow review", or to see the flows a diff touches.
+---
+
+# Flow review
+
+You read the diff and write one `flows.json`. Then `build.py` turns the diff and that file into a single self-contained HTML page (`viewer.html` is the template). The files sit next to this SKILL.md, and `example/flows.example.json` shows the shape.
+
+## Steps
+
+1. **Index the diff:** `python3 <skill-dir>/build.py index --repo <repo> [--base <ref>]` prints each changed file with its changed new-side line ranges. Read the diff itself (`git diff <base>`) and the new files.
+2. **Find what the change was meant to do.** Look for a story, ACs, a spec, a PR description, or the user's request: the ticket key in the branch name, specs and plans in the repo, commit messages, and a tracker (Jira, etc.) when one is connected. If you find none, say so in the overview and don't invent requirements.
+3. **Write `flows.json`** to `$ORCA_CHAT_SCRATCH_DIR`, or `/tmp/flow-review/` when that isn't set (never inside the repo).
+   - **flows:** 4–8. A flow is a runtime path someone would trace, from entry through decisions and data to output. It is not a list of files. Give each flow 4–8 steps, and put its tests in the last step (kind `test`).
+   - **overview.built:** 3–5 bullets saying what the change does for the product.
+   - **overview.requirements:** one entry per AC or request, with a `status`:
+     - `covered`: the diff does it.
+     - `partial`: some of it is done; say what's missing in `note`.
+     - `missing`: it was asked for in this change and isn't there.
+     - `later`: it isn't meant for this change.
+     
+     Link each one to the flows that implement it.
+   - **tests:** 5–10 manual checks a person can run in the app or a shell: the setup data, short steps, and the result to expect. Use real values (`24-CI-00077`) and commands or queries they can paste.
+4. **Build:** `python3 <skill-dir>/build.py build --repo <repo> --flows <json> [--base <ref>] [--out page.html]`. Fix every `BAD REFS` line. Aim for 100% of changed lines in some flow; anything left over shows on a "Not in any flow" card.
+5. **Show it.** In an Orca chat, put `::orca-visual{file="<file name>"}` on its own line. Past 500 KB (the script warns you), give the path to open in a browser instead.
+6. **Reply in a few lines:** the coverage, the requirements that are partial or missing, and the 2–4 `check` items that matter most. The review lives in the page.
+
+## Writing the text
+
+Someone will scan every word in this page, so keep it short and plain:
+- One idea per sentence, about 20 words at most. `note` takes 1–2 sentences, `check` is one question, and `why` is one sentence.
+- Use plain words. A code name is fine when the reader will see it in the code (`case_number_conflict`); otherwise name the behavior.
+- When a rule is hard to follow, add an `example`: real input → result. For instance: "`24-CI-77` vs `24CI00077` → same case, links."
+- Put backticks around code, values and commands. They render as code. `**bold**` works too.
+
+## flows.json
+
+```json
+{"title": "...", "summary": "one line",
+ "overview": {"source": "where the requirements came from",
+   "built": ["short bullet", "..."],
+   "requirements": [{"id": "AC1", "title": "short", "status": "covered|partial|missing|later",
+                     "text": "what it asks, in one line", "note": "gap or caveat", "example": "input → result",
+                     "flows": ["flow-id"]}]},
+ "flows": [{"id": "x", "name": "...", "emoji": "🔀", "why": "what this path does and what changed",
+   "steps": [{"id": "a", "label": "≤ 40 chars", "kind": "entry|step|decision|data|config|output|test",
+              "change": "new|changed|same", "note": "...", "check": "...", "example": "...",
+              "refs": [{"file": "path/from/repo/root", "lines": [10, 42]}]}],
+   "edges": [["a", "b"], ["b", "c", "optional label"]]}],
+ "tests": [{"id": "t1", "title": "what it proves", "covers": ["AC1"], "flow": "x",
+            "setup": "data to have first", "steps": ["do this", "then this"], "expect": "what you should see",
+            "example": "optional"}]}
+```
+
+- `refs` use new-side line numbers. Code that was only deleted takes `"side": "old"`. A ref to unchanged code shows those lines too. Prefer tight ranges.
+- `change: same` steps keep the path readable and are drawn dimmed.
+
+## The page
+
+- **Tabs on the right:** Overview, Flows, Tests and Review. Drag the panel's left edge to resize it; double-click the edge to reset it.
+- **Flows:** clicking a block highlights its lines in the diff. Clicking a highlighted line selects its block.
+- **Tests:** mark each check ✓ Pass or ✗ Fail. A failed check asks "what happened?", and Copy as checklist gives you markdown.
+- **Comments, as on a PR:** drag the `+` next to the line numbers (shift-click extends), or select code and click 💬 Comment.
+- **Submit** (Review tab) copies one prompt: every comment with its file, lines, code and flow, plus the failed checks with their notes. The prompt asks the agent to address or reply to each comment by number. When that prompt comes back to you, work through it item by item.
+- **Saved in the browser:** reviewed marks, comments and test results stay in localStorage, keyed by repo and title.
+- **Keys:** `←/→` step, `r` mark reviewed, `1–9` switch flow, `[ ]` jump between blocks, `f` toggle focus dimming.
+- `--base HEAD` (the default) covers staged, unstaged and untracked changes. `--base <ref>` covers everything since that ref. Unchanged code is folded to 4 lines around changes.
+- To change the look, edit `viewer.html`. The build replaces `/*__DATA__*/null` in it with the page data.

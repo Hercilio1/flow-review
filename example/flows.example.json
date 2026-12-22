@@ -1,0 +1,393 @@
+{
+ "title": "Checkout: retry soft declines once",
+ "summary": "A soft card decline now queues one retry 10 minutes later, and the order waits as payment_pending.",
+ "overview": {
+  "source": "story SHOP-42 (made up for this demo)",
+  "built": [
+   "A **soft decline** (like `insufficient_funds`) no longer fails the order. It queues one retry for 10 minutes later.",
+   "While it waits, the order is `payment_pending` and checkout answers `202` with `retry_in`.",
+   "A **hard decline** (like `stolen_card`) still fails at once with `402`."
+  ],
+  "requirements": [
+   {
+    "id": "AC1",
+    "title": "Retry soft declines once",
+    "status": "covered",
+    "flows": [
+     "checkout",
+     "retry"
+    ],
+    "text": "A soft decline is retried one time, 10 minutes later.",
+    "example": "`insufficient_funds` → retry. If it declines again → order failed."
+   },
+   {
+    "id": "AC2",
+    "title": "Show the order as pending",
+    "status": "covered",
+    "flows": [
+     "checkout"
+    ],
+    "text": "The order has a pending status while the retry waits."
+   },
+   {
+    "id": "AC3",
+    "title": "Hard declines fail at once",
+    "status": "covered",
+    "flows": [
+     "checkout"
+    ],
+    "example": "`stolen_card` → `402`, no retry queued."
+   },
+   {
+    "id": "AC4",
+    "title": "Email the customer",
+    "status": "missing",
+    "text": "Tell the customer their payment is being retried.",
+    "note": "Nothing in this diff sends an email."
+   }
+  ]
+ },
+ "flows": [
+  {
+   "id": "checkout",
+   "name": "Declined card at checkout",
+   "emoji": "💳",
+   "why": "A decline used to fail the order. Now a soft decline parks it as pending and queues one retry.",
+   "steps": [
+    {
+     "id": "entry",
+     "label": "POST /checkout",
+     "kind": "entry",
+     "change": "changed",
+     "note": "Keeps the charge result now, because a decline can come back as a value instead of an error.",
+     "refs": [
+      {
+       "file": "app/api/checkout.py",
+       "lines": [
+        1,
+        12
+       ]
+      }
+     ]
+    },
+    {
+     "id": "charge",
+     "label": "charge(): paid or declined?",
+     "kind": "step",
+     "change": "changed",
+     "note": "A paid charge returns as before. The idempotency key is now `<order>:charge`.",
+     "check": "Both tries send the same key. Will the gateway replay the first decline instead of charging again?",
+     "example": "Many gateways cache the response per key → the retry gets the same `insufficient_funds`.",
+     "refs": [
+      {
+       "file": "app/payments/charge.py",
+       "lines": [
+        1,
+        22
+       ]
+      }
+     ]
+    },
+    {
+     "id": "soft",
+     "label": "First try and a soft decline?",
+     "kind": "decision",
+     "change": "new",
+     "note": "Only the codes in `RETRYABLE` get a second try, and only on attempt 1.",
+     "example": "`issuer_unavailable` → retry. `stolen_card` → fail now.",
+     "refs": [
+      {
+       "file": "app/payments/charge.py",
+       "lines": [
+        23,
+        23
+       ]
+      },
+      {
+       "file": "app/payments/codes.py",
+       "lines": [
+        1,
+        12
+       ]
+      }
+     ]
+    },
+    {
+     "id": "pending",
+     "label": "Order → payment_pending",
+     "kind": "data",
+     "change": "new",
+     "note": "A new status, saved before the retry is queued.",
+     "refs": [
+      {
+       "file": "app/orders/models.py",
+       "lines": [
+        1,
+        19
+       ]
+      },
+      {
+       "file": "app/payments/charge.py",
+       "lines": [
+        24,
+        24
+       ]
+      }
+     ]
+    },
+    {
+     "id": "queue",
+     "label": "Queue the retry (+10 min)",
+     "kind": "step",
+     "change": "new",
+     "note": "Sends the order id and the card token to the worker and returns `Declined(retrying=True)`.",
+     "check": "Is a card token safe to keep in the queue for 10 minutes?",
+     "refs": [
+      {
+       "file": "app/payments/charge.py",
+       "lines": [
+        25,
+        26
+       ]
+      }
+     ]
+    },
+    {
+     "id": "accepted",
+     "label": "202 with retry_in",
+     "kind": "output",
+     "change": "new",
+     "note": "The client learns that the payment is pending, not failed.",
+     "refs": [
+      {
+       "file": "app/api/checkout.py",
+       "lines": [
+        13,
+        15
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hard",
+     "label": "Hard decline → 402",
+     "kind": "output",
+     "change": "same",
+     "note": "The old path, now only for hard declines and second tries.",
+     "refs": [
+      {
+       "file": "app/payments/charge.py",
+       "lines": [
+        27,
+        27
+       ]
+      }
+     ]
+    }
+   ],
+   "edges": [
+    [
+     "entry",
+     "charge"
+    ],
+    [
+     "charge",
+     "soft",
+     "declined"
+    ],
+    [
+     "soft",
+     "pending",
+     "yes"
+    ],
+    [
+     "pending",
+     "queue"
+    ],
+    [
+     "queue",
+     "accepted"
+    ],
+    [
+     "soft",
+     "hard",
+     "no"
+    ]
+   ]
+  },
+  {
+   "id": "retry",
+   "name": "The retry, 10 minutes later",
+   "emoji": "⏱️",
+   "why": "A worker task charges the card one more time, unless the order moved on meanwhile.",
+   "steps": [
+    {
+     "id": "task",
+     "label": "retry_charge(order, token)",
+     "kind": "entry",
+     "change": "new",
+     "note": "Runs on the worker and loads the order fresh.",
+     "refs": [
+      {
+       "file": "app/payments/tasks.py",
+       "lines": [
+        1,
+        10
+       ]
+      }
+     ]
+    },
+    {
+     "id": "still",
+     "label": "Still pending?",
+     "kind": "decision",
+     "change": "new",
+     "note": "If the order was paid or cancelled meanwhile, the task does nothing.",
+     "refs": [
+      {
+       "file": "app/payments/tasks.py",
+       "lines": [
+        11,
+        13
+       ]
+      }
+     ]
+    },
+    {
+     "id": "again",
+     "label": "charge(attempt=2)",
+     "kind": "step",
+     "change": "new",
+     "note": "Attempt 2 never queues another retry.",
+     "refs": [
+      {
+       "file": "app/payments/tasks.py",
+       "lines": [
+        14,
+        15
+       ]
+      }
+     ]
+    },
+    {
+     "id": "fail",
+     "label": "Declined again → failed",
+     "kind": "output",
+     "change": "same",
+     "note": "Uses the old fail path, unchanged.",
+     "refs": [
+      {
+       "file": "app/payments/tasks.py",
+       "lines": [
+        16,
+        17
+       ]
+      },
+      {
+       "file": "app/orders/service.py",
+       "lines": [
+        1,
+        4
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tests",
+     "label": "Tests: retry path",
+     "kind": "test",
+     "change": "new",
+     "note": "Soft → one retry; hard → fail now; both tries share one key.",
+     "check": "The key test proves the bug in step 2 is real, not that it's fine.",
+     "refs": [
+      {
+       "file": "tests/payments/test_retry.py",
+       "lines": [
+        1,
+        25
+       ]
+      }
+     ]
+    }
+   ],
+   "edges": [
+    [
+     "task",
+     "still"
+    ],
+    [
+     "still",
+     "again",
+     "yes"
+    ],
+    [
+     "again",
+     "fail",
+     "declined"
+    ],
+    [
+     "fail",
+     "tests"
+    ]
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "id": "soft",
+   "title": "A soft decline retries",
+   "covers": [
+    "AC1",
+    "AC2"
+   ],
+   "flow": "checkout",
+   "setup": "Test card `4000 0000 0000 9995` (insufficient funds).",
+   "steps": [
+    "Check out with that card.",
+    "Open the order in the admin."
+   ],
+   "expect": "Checkout answers `202` with `retry_in: 600`. The order is `payment_pending`."
+  },
+  {
+   "id": "retry-ok",
+   "title": "The retry can succeed",
+   "covers": [
+    "AC1"
+   ],
+   "flow": "retry",
+   "setup": "The same card, with funds added before the 10 minutes pass.",
+   "steps": [
+    "Wait for the worker to run `retry_charge`."
+   ],
+   "expect": "The order is `paid`, with one charge on the card.",
+   "example": "If it stays `failed`, look at step 2 of the checkout flow: the idempotency key."
+  },
+  {
+   "id": "hard",
+   "title": "A hard decline fails at once",
+   "covers": [
+    "AC3"
+   ],
+   "flow": "checkout",
+   "setup": "Test card `4000 0000 0000 9979` (stolen card).",
+   "steps": [
+    "Check out with that card."
+   ],
+   "expect": "`402` with the reason. Nothing is queued."
+  },
+  {
+   "id": "cancel",
+   "title": "Cancelling stops the retry",
+   "covers": [
+    "AC1"
+   ],
+   "flow": "retry",
+   "steps": [
+    "Trigger a soft decline.",
+    "Cancel the order in the admin.",
+    "Wait 10 minutes."
+   ],
+   "expect": "No new charge attempt, and the order stays cancelled."
+  }
+ ]
+}

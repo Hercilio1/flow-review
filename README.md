@@ -1,0 +1,156 @@
+# flow-review
+
+Review code by the flows it changes, not file by file.
+
+flow-review is a [Claude Code](https://docs.claude.com/en/docs/claude-code) skill. Claude reads your diff and writes a short `flows.json`: what was built, which requirements it covers, the runtime flows it touches and how to test it by hand. A small Python script turns that and the diff into **one self-contained HTML page** that looks like VS Code.
+
+Click a step in a flow chart and the editor jumps to the exact lines behind it. Leave comments the way you would on a PR. **Submit** copies them as a prompt you paste back to Claude.
+
+![Flows tab: the chart on the right, the code behind the selected step on the left](docs/flows.png)
+
+## What's on the page
+
+| Tab | What you get |
+| --- | --- |
+| **Overview** | What the change does, in 3–5 bullets. Each AC or request is marked `covered`, `partial`, `missing` or `later`, with a short example. |
+| **Flows** | A library of flow charts (entry → decisions → data → output). Click a step: its code is highlighted and the rest dims. The inspector says what changed and what to check. |
+| **Tests** | Manual checks with real values: setup, steps, expected result. Mark each one pass or fail and add a note. |
+| **Review** | Your comments grouped by file, an overall note and **Submit · copy prompt**. |
+
+Around the tabs:
+
+- An **explorer** on the left lists only the changed files. Each file shows how many flow steps touch it.
+- The **diff editor** shows VS Code-style additions and removals. Each step gets a CodeLens-style label above its lines, and an overview ruler runs down the right edge.
+- **Comments:** click the `+` in the gutter, drag across lines, or select text and click **Comment**. Comments stay on the page until you clear them, even after a reload.
+- A **"Not in any flow"** list catches changed lines no flow explains, so nothing slips by.
+- **Reviewed marks** track your progress per step.
+- **Resizable panel:** drag the right panel's edge. Double-click it to reset.
+
+| Overview | Tests | Review |
+| --- | --- | --- |
+| ![Overview](docs/overview.png) | ![Tests](docs/tests.png) | ![Review](docs/review.png) |
+
+### The Submit prompt
+
+Submit copies something like this (full sample in [`docs/prompt-example.md`](docs/prompt-example.md)):
+
+````md
+Please work through my code review of the uncommitted changes in `flow-review-demo` ...
+
+### 1. `app/payments/charge.py` L19
+_Flow: Declined card at checkout › charge(): paid or declined?_
+
+```python
+   19 +     result = gateway.charge(card, order.total, key=f"{order.id}:charge")
+```
+
+**Comment:** Use a key per attempt, or the retry just replays the first decline.
+
+### Manual checks that failed
+
+**F1. The retry can succeed** (AC1)
+- Expected: The order is `paid`, with one charge on the card.
+- What happened: Order went to failed. The gateway returned the cached decline.
+````
+
+Paste it into Claude. It fixes or replies to each comment by number.
+
+## Install
+
+```bash
+git clone https://github.com/Hercilio1/flow-review ~/.claude/skills/flow-review
+```
+
+That's it. Claude Code picks up skills in `~/.claude/skills/`. To use it in one project only, clone it into `<project>/.claude/skills/flow-review` instead.
+
+Needs `python3` (3.8+, standard library only) and `git`. The page itself has no dependencies and works offline.
+
+## Use
+
+In Claude Code, inside a git repo with changes:
+
+```text
+> flow review my changes
+> flow review this branch against main
+```
+
+Claude indexes the diff and looks for the story or ACs (the ticket key in the branch name, specs, commits, your tracker). Then it writes `flows.json`, builds the page and gives you the path. It never invents requirements. If it finds none, the Overview says so.
+
+By default it reviews **uncommitted changes**, including new files. Pass a base ref to review a whole branch.
+
+## Try it without Claude
+
+The repo ships a small demo: a checkout app where a soft card decline now queues one retry.
+
+```bash
+bash example/make-demo.sh                 # creates /tmp/flow-review-demo with uncommitted changes
+python3 build.py build \
+  --repo /tmp/flow-review-demo \
+  --flows example/flows.example.json \
+  --out /tmp/flow-review-demo.html
+```
+
+Open `/tmp/flow-review-demo.html` in a browser. The demo has one real bug for you to find. The screenshots above show it.
+
+## Run it by hand
+
+```bash
+# 1. list changed files and their changed line ranges
+python3 build.py index --repo <repo> [--base <ref>]
+
+# 2. write flows.json (see example/flows.example.json), then build
+python3 build.py build --repo <repo> --flows flows.json [--base <ref>] [--out page.html]
+```
+
+`build` checks every ref against the diff:
+
+- It prints **BAD REFS** for lines that don't exist.
+- It reports **coverage**: how many changed lines sit in at least one flow. Aim for 100%.
+- A ref can also point at an unchanged file to show context. It appears greyed out in the explorer.
+
+## flows.json in short
+
+```jsonc
+{
+  "title": "Checkout: retry soft declines once",
+  "summary": "One sentence on the change.",
+  "overview": {
+    "source": "story SHOP-42",
+    "built": ["What the change does, in plain words"],
+    "requirements": [
+      { "id": "AC1", "title": "Retry a soft decline once", "status": "covered", "flows": ["checkout"] }
+    ]
+  },
+  "flows": [{
+    "id": "checkout", "name": "Declined card at checkout", "emoji": "💳",
+    "why": "Why this flow matters",
+    "steps": [{
+      "id": "charge", "label": "charge(): paid or declined?", "kind": "decision", "change": "changed",
+      "note": "What changed", "check": "What the reviewer should check",
+      "refs": [{ "file": "app/payments/charge.py", "lines": [1, 22] }]
+    }],
+    "edges": [["entry", "charge"], ["charge", "pending", "declined"]]
+  }],
+  "tests": [{ "id": "T1", "title": "...", "covers": ["AC1"], "setup": "...", "steps": ["..."], "expect": "..." }]
+}
+```
+
+- Step `kind` is one of `entry`, `step`, `decision`, `data`, `config`, `output` or `test`.
+- Step `change` is one of `new`, `changed` or `same`.
+- Line numbers are new-side. Use `"side": "old"` for removed code.
+
+The full schema and the writing guide Claude follows are in [`SKILL.md`](SKILL.md).
+
+## How it works
+
+```text
+git diff ──┐
+           ├── build.py ──> viewer.html + JSON data ──> one .html file
+flows.json ┘
+```
+
+`build.py` parses `git diff` and the untracked files. It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments and reviewed marks are saved in the browser's `localStorage`.
+
+## License
+
+[MIT](LICENSE)
