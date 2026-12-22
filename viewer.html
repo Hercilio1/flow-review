@@ -16,9 +16,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sum{flex:1;min-width:0;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prog{flex:none;display:flex;align-items:center;gap:8px;font-size:11px;color:#ccc;white-space:nowrap}
 .bar{width:110px;height:6px;border-radius:3px;background:#3a3d41;overflow:hidden}.bar>i{display:block;height:100%;background:linear-gradient(90deg,#3fb950,#56d364);transition:width .3s}
-.main{display:grid;grid-template-columns:clamp(160px,18%,240px) minmax(0,1fr) var(--rw,clamp(290px,33%,450px));min-height:0;min-width:0;overflow:hidden}
+.main{display:grid;grid-template-columns:var(--lw,clamp(160px,18%,240px)) minmax(0,1fr) var(--rw,clamp(290px,33%,450px));min-height:0;min-width:0;overflow:hidden}
 /* explorer */
-.exp{min-width:0;background:var(--side);display:flex;flex-direction:column;min-height:0;border-right:1px solid #111}
+.exp{position:relative;min-width:0;background:var(--side);display:flex;flex-direction:column;min-height:0;border-right:1px solid #111}
 .hd{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 14px;font-size:11px;letter-spacing:.06em;color:#bbb;text-transform:uppercase;flex:none}
 .hd button{white-space:nowrap;font-size:11px;text-transform:none;letter-spacing:0;color:var(--dim);padding:2px 6px;border-radius:4px}
 .hd button.on{color:#fff;background:#3a3d41}
@@ -37,7 +37,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tabs{height:35px;background:var(--side);display:flex;align-items:stretch;flex:none;border-bottom:1px solid #111}
 .tab{display:flex;align-items:center;gap:7px;padding:0 14px;background:var(--bg);border-top:1px solid #0078d4;font-size:13px;white-space:nowrap}
 .tabs .sp{flex:1}
-.tabs .tools{display:flex;align-items:center;gap:4px;padding-right:8px}
+.tabs .tools{display:flex;align-items:center;gap:4px;padding:0 8px;flex:none;border-left:1px solid #1e1e1e}
 .tools button{font-size:11px;color:var(--dim);padding:3px 8px;border-radius:4px}.tools button.on{color:#fff;background:#3a3d41}.tools button:hover{color:#fff}
 .crumbs{height:22px;display:flex;align-items:center;padding:0 14px;font-size:12px;color:var(--dim);gap:4px;flex:none;white-space:nowrap;overflow:hidden}
 .cw{position:relative;flex:1;min-height:0}
@@ -199,6 +199,36 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
 .tact button.on.p{background:#2ea043;color:#fff}.tact button.on.f{background:#da3633;color:#fff}
 .tc textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;min-height:44px;resize:vertical;background:#1e1e1e;color:#eee;border:1px solid #f85149;border-radius:6px;padding:6px 8px;font-size:12px;outline:none}
 .rfail{font-size:11.5px;color:#ffb3ad;padding:0 12px 8px}
+/* explorer modes, class diagram, file checks, editor tabs */
+.seg{display:inline-flex;background:#1e1e1e;border-radius:5px;padding:1px}
+.hd .seg button,.ctool .seg button{padding:2px 8px;border-radius:4px;font-size:11px;color:var(--dim);text-transform:none;letter-spacing:0}
+.hd .seg button.on,.ctool .seg button.on{background:#3a3d41;color:#fff}
+.lz{position:absolute;right:-3px;top:0;bottom:0;width:5px;cursor:col-resize;z-index:6}.lz:hover,.lz.on{background:#0078d4}
+.exp.classes .tree,.exp.classes #onlyf{display:none}
+.cls{display:none;flex:1;min-height:0;flex-direction:column}.exp.classes .cls{display:flex}
+.ctool{display:flex;align-items:center;gap:4px;padding:0 8px 6px;flex:none}.ctool .sp{flex:1}
+.ctool>button{font-size:11px;color:var(--dim);padding:2px 7px;border-radius:4px;background:#2d2d30}.ctool>button:hover{color:#fff}.ctool>button.on{color:#fff;background:#3a3d41}
+.cwrap{flex:1;min-height:0;overflow:auto;padding:6px 6px 14px;background:#1b1b1d}
+.cwrap svg{margin:0 auto}
+.clegend{flex:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:5px 10px;font-size:10.5px;color:var(--dim);border-top:1px solid #111}
+.clegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:-4px}.clegend i.dash{border:1px dashed #888;background:none}
+.clegend .lk{font-family:var(--mono);font-size:10px}
+.cn{cursor:pointer}.cn .cbx{transition:filter .15s}.cn:hover .cbx{filter:brightness(1.3)}
+.cn text{pointer-events:none}.cn .cm{pointer-events:all;cursor:pointer}.cn .cm:hover{text-decoration:underline}
+.cn .fck{cursor:pointer}
+.cedge{fill:none;stroke-width:1.3}.cedge.fade{opacity:.13}.cedge.hot{stroke-width:2.2}
+.cempty{color:var(--dim);font-size:12.5px;line-height:1.55;padding:24px 12px;text-align:center}
+.fchk{width:13px;height:13px;border-radius:3px;border:1px solid #5a5a5a;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;line-height:1;color:transparent}
+.fchk:hover{border-color:#aaa}.fchk.on{background:#2ea043;border-color:#2ea043;color:#fff}.fchk.stale{background:#d18616;border-color:#d18616;color:#fff}
+.tabbar{display:flex;align-items:stretch;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.tabbar::-webkit-scrollbar{height:3px}
+.tab{display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;background:#2d2d2d;border-right:1px solid #1e1e1e;font-size:12.5px;white-space:nowrap;cursor:pointer;color:#9a9a9a;flex:none;border-top:1px solid transparent}
+.tab.on{background:var(--bg);border-top-color:#0078d4;color:#fff}
+.tab.instep .nm2{color:var(--fc)}
+.tab .x{width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#888;visibility:hidden}
+.tab:hover .x,.tab.on .x{visibility:visible}.tab .x:hover{background:#45494e;color:#fff}
+.tab .rvd{color:#3fb950;font-size:11px}
+.tools #fview.on{color:#fff;background:#1f6f3a}
 /* rounds */
 .again{color:#f0a84a;font-weight:700}
 .snb{margin:7px 0 2px;font-size:12px;padding:4px 8px;border-radius:5px;background:color-mix(in srgb,var(--sc) 22%,transparent);border-left:3px solid var(--sc);color:#f2f2f2}
@@ -227,13 +257,22 @@ code{font:11.5px var(--mono);background:#1e1e1e;border:1px solid #333;border-rad
     <div class="prog"><span id="progt"></span><div class="bar"><i id="progb"></i></div></div>
   </div>
   <div class="main">
-    <aside class="exp">
-      <div class="hd"><span>Explorer</span><button id="onlyf" title="Show only the files of the selected flow">flow files only</button></div>
+    <aside class="exp" id="exp">
+      <div class="hd"><span class="seg"><button id="mFiles" class="on" title="The changed files">Files</button><button id="mClasses" title="Class diagram of the selected flow (c)">Classes</button></span><button id="onlyf" title="Show only the files of the selected flow">flow files only</button></div>
       <div class="tree" id="tree"></div>
+      <div class="cls" id="cls">
+        <div class="ctool"><span class="seg"><button id="cFlow" class="on" title="Classes in the selected flow's files">this flow</button><button id="cAll" title="Classes in every changed file">all</button></span>
+          <button id="cTests" title="Show test classes">tests</button><span class="sp"></span>
+          <button id="cOut" title="Zoom out">−</button><button id="cFit" title="Fit the width">fit</button><button id="cIn" title="Zoom in">+</button></div>
+        <div class="cwrap" id="cwrap"></div>
+        <div class="clegend"><i style="background:#2ea043"></i>new <i style="background:#d29922"></i>changed <i style="background:#6e7681"></i>unchanged <i class="dash"></i>other flow
+          <span class="lk">─▷ extends · ┄▷ implements · ┄› uses · ··› tests</span></div>
+      </div>
+      <div class="lz" id="lz" title="Drag to resize · double-click to reset"></div>
     </aside>
     <section class="ed">
-      <div class="tabs"><div class="tab" id="tab"></div><div class="sp"></div>
-        <div class="tools"><button id="prevc" title="Previous highlighted block">▲</button><button id="nextc" title="Next highlighted block">▼</button><button id="focusb" class="on" title="Dim lines outside the selected step (f)">focus</button></div></div>
+      <div class="tabs"><div class="tabbar" id="tabbar"></div>
+        <div class="tools"><button id="fview" title="Mark this file reviewed (v)">☐ reviewed</button><button id="prevc" title="Previous highlighted block">▲</button><button id="nextc" title="Next highlighted block">▼</button><button id="focusb" class="on" title="Dim lines outside the selected step (f)">focus</button></div></div>
       <div class="crumbs" id="crumbs"></div>
       <div class="cw"><div class="code focus" id="code"></div><div class="ruler" id="ruler"></div></div>
     </section>
@@ -391,8 +430,39 @@ const SINCE = {stale: ['↻', '#d18616', 'Changed since you reviewed it. Look ag
   changed: ['↻', '#d18616', `Changed since round ${LAST}.`], new: ['+', '#8957e5', `New since round ${LAST}.`]};
 saveRV();
 
+/* a ✓ per file, tied to the file's changed code the same way a step's is */
+const CHANGED_FILES = ORDER.filter(p => FILES[p].status !== '·');
+const FFP = {};
+const fileFp = p => FFP[p] || (FFP[p] = (() => {
+  const rows = FILES[p].rows.filter(r => r.t !== 'gap'), ch = rows.filter(r => r.t !== ' ');
+  return h53(p + '\n' + (ch.length ? ch : rows).map(r => r.t + r.text).join('\n'));
+})());
+let FRV = load(':files', {});
+if (PRIOR) CHANGED_FILES.forEach(p => {
+  const loc = FRV[p], was = (PRIOR.files || {})[p];
+  if (loc === undefined) { if (was !== undefined) FRV[p] = was; }
+  else if (loc !== 0 && loc !== fileFp(p) && was === fileFp(p)) FRV[p] = was;
+});
+const saveFRV = () => { try { localStorage.setItem(KEY + ':files', JSON.stringify(FRV)); } catch (e) {} };
+saveFRV();
+const isFrv = p => FRV[p] === fileFp(p);
+function fsince(p) {   // like since(): 'stale' | 'changed' | 'new' | ''
+  if (isFrv(p)) return '';
+  if (typeof FRV[p] === 'string') return 'stale';
+  if (!PRIOR || !PRIOR.ffp) return '';
+  const was = PRIOR.ffp[p];
+  return was === undefined ? 'new' : was !== fileFp(p) ? 'changed' : '';
+}
+function fchk(p) {
+  if (!FILES[p] || FILES[p].status === '·') return '';
+  const on = isFrv(p), k = fsince(p);
+  return `<span class="fchk${on ? ' on' : k === 'stale' ? ' stale' : ''}" data-fchk="${esc(p)}" title="${on ? 'File reviewed · click to undo' : k === 'stale' ? 'Changed since you reviewed it · click to mark reviewed again' : 'Mark this file reviewed (v)'}">${on ? '✓' : k === 'stale' ? '↻' : ''}</span>`;
+}
+function toggleFrv(p) { FRV[p] = isFrv(p) ? 0 : fileFp(p); saveFRV(); renderTree(); renderTabs(); renderTop(); renderClasses(); renderOverview(); }
+
 /* ---------- state ---------- */
-const S = {flow: null, step: null, file: null, focus: true, only: false, collapsed: new Set(), blockIdx: 0};
+const S = {flow: null, step: null, file: null, tabs: [], focus: true, only: false, collapsed: new Set(), blockIdx: 0,
+  mode: 'files', cscope: 'flow', ctests: false, czoom: 0, cnode: null};
 const curFlow = () => flowById(S.flow);
 const curStep = () => { const f = curFlow(); return f && f.steps.find(s => s.id === S.step); };
 
@@ -430,7 +500,8 @@ const STC = {M: '#e2c08d', A: '#73c991', D: '#f14c4c', R: '#73c991', '·': '#6e7
 /* ---------- explorer ---------- */
 function buildTree() {
   const root = {name: '', dirs: {}, files: []};
-  ORDER.forEach(p => {
+  // unchanged files pulled in for the class diagram stay out of the tree (they open from the diagram)
+  ORDER.filter(p => FILES[p].status !== '·' || FLOWS.some(fl => fl.hits[p])).forEach(p => {
     const parts = p.split('/'); let n = root, acc = '';
     parts.slice(0, -1).forEach(d => { acc += (acc ? '/' : '') + d; n = n.dirs[d] = n.dirs[d] || {name: d, path: acc, dirs: {}, files: []}; });
     n.files.push(p);
@@ -468,12 +539,13 @@ function renderTree() {
       h += `<div class="tr${p === S.file ? ' cur' : ''}${fl && !inF ? ' dimf' : ''}" data-file="${esc(p)}" title="${esc(p)}  +${f.add} −${f.del}" style="padding-left:${18 + depth * 12}px">${icon(p)}<span class="nm">${esc(base(p))}</span>` +
         (inF ? `<span class="badge" style="background:${fl.color}${inStep ? ';box-shadow:0 0 0 2px #fff' : ''}">${ss.length}</span>` : `<span class="cnt">+${f.add}${f.del ? ' −' + f.del : ''}</span>`) +
         (CM.some(c => c.file === p) ? `<span class="cc">💬${CM.filter(c => c.file === p).length}</span>` : '') +
-        `<span class="st" style="color:${STC[f.status] || '#ccc'}">${f.status}</span></div>`;
+        `<span class="st" style="color:${STC[f.status] || '#ccc'}">${f.status}</span>${fchk(p)}</div>`;
     });
   })(TREE, 0);
   $('tree').innerHTML = h;
 }
 $('tree').onclick = e => {
+  const ck = e.target.closest('[data-fchk]'); if (ck) { toggleFrv(ck.dataset.fchk); return; }
   const t = e.target.closest('.tr'); if (!t) return;
   if (t.dataset.dir) { const d = t.dataset.dir; S.collapsed.has(d) ? S.collapsed.delete(d) : S.collapsed.add(d); renderTree(); return; }
   openFile(t.dataset.file, 'flow');
@@ -486,9 +558,10 @@ function openFile(p, scrollTo) {
 }
 function renderCode(scrollTo) {
   const p = S.file, f = FILES[p], fl = curFlow(), st = curStep();
-  if (!f) { $('code').innerHTML = '<div class="empty">Pick a flow on the right, or a file on the left.</div>'; $('tab').innerHTML = ''; $('crumbs').innerHTML = ''; $('ruler').innerHTML = ''; return; }
+  if (f && !S.tabs.includes(p)) S.tabs.push(p);
+  renderTabs();
+  if (!f) { $('code').innerHTML = '<div class="empty">Pick a flow on the right, or a file on the left.</div>'; $('crumbs').innerHTML = ''; $('ruler').innerHTML = ''; return; }
   const ext = extOf(p), keepTop = $('code').scrollTop, cmRows = commentRows(p), pick = selRange();
-  $('tab').innerHTML = `${icon(p)}<span>${esc(base(p))}</span><span class="st" style="color:${STC[f.status]}">${f.status}</span><span class="cnt" style="color:#56d364">+${f.add}</span><span class="cnt" style="color:#f85149">−${f.del}</span>`;
   $('crumbs').innerHTML = p.split('/').map(esc).join(' <span style="opacity:.5">›</span> ');
   const hits = (fl && fl.hits[p]) || {}, selRows = new Set(st && st.rowsBy && st.rowsBy[p] || []);
   const stepOf = id => fl.steps.find(s => s.id === id), numOf = id => fl.steps.findIndex(s => s.id === id) + 1;
@@ -675,22 +748,24 @@ $('ins').onclick = e => {
 
 /* ---------- actions ---------- */
 function selectFlow(id) {
-  S.flow = id; S.step = null;
+  S.flow = id; S.step = null; S.cnode = null;
   const fl = curFlow(); renderLib();
   if (fl.steps.length) selectStep(fl.steps[0].id, true); else renderAllButCode();
 }
 function selectStep(id, open) {
   S.step = id; const st = curStep();
   const files = Object.keys(st.rowsBy || {});
+  if (files.length) S.tabs = open || !S.file || files.includes(S.file) ? files.slice() : [S.file].concat(files);   // a block opens all its files
   if (open && files.length) { const p = files.includes(S.file) ? S.file : files[0]; S.file = p; }
   renderAllButCode(); renderCode('step');
 }
 function stepBy(d) { const fl = curFlow(); if (!fl) return; const i = fl.steps.findIndex(s => s.id === S.step); const n = fl.steps[(i + d + fl.steps.length) % fl.steps.length]; selectStep(n.id, true); }
-function renderAllButCode() { renderLib(); renderChart(); renderIns(); renderTree(); renderTop(); }
+function renderAllButCode() { renderLib(); renderChart(); renderIns(); renderTree(); renderTop(); renderClasses(); }
 function renderTop() {
   let all = 0, done = 0; FLOWS.forEach(fl => { if (fl.unmapped) return; all += fl.steps.length; done += fl.steps.filter(s => isRv(fl, s)).length; });
   const again = ALLSTEPS.filter(([, s]) => since(s) === 'stale' || since(s) === 'changed').length;
-  $('progt').textContent = `${done}/${all} steps reviewed` + (again ? ` · ↻ ${again} to look at again` : ''); $('progb').style.width = (all ? done / all * 100 : 0) + '%';
+  const fs = CHANGED_FILES.length, fd = CHANGED_FILES.filter(isFrv).length;
+  $('progt').textContent = `${done}/${all} steps · ${fd}/${fs} files reviewed` + (again ? ` · ↻ ${again} to look at again` : ''); $('progb').style.width = (all ? done / all * 100 : 0) + '%';
   const fl = curFlow(), st = curStep();
   $('foot').innerHTML = (PRIOR ? `<span title="Review round: marks, test results and comments carried over from round ${LAST}">● Round ${ROUND}</span>` : '') + `<span>⎇ ${esc(D.branch)}</span><span>${D.files.filter(f => f.status !== '·').length} files · +${D.files.reduce((a, f) => a + f.add, 0)} −${D.files.reduce((a, f) => a + f.del, 0)}</span>` +
     (fl ? `<span>${fl.emoji} ${esc(fl.name)}${st ? ' › ' + esc(st.label) : ''}</span>` : '') +
@@ -703,6 +778,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft' || e.key === 'k') { stepBy(-1); e.preventDefault(); }
   else if (e.key === 'r' && fl && st && !fl.unmapped) toggleRv(fl, st);
   else if (e.key === 'f') $('focusb').click();
+  else if (e.key === 'v' && S.file && FILES[S.file] && FILES[S.file].status !== '·') toggleFrv(S.file);
+  else if (e.key === 'c') setMode(S.mode === 'classes' ? 'files' : 'classes');
   else if (e.key === ']') jumpBlock(1); else if (e.key === '[') jumpBlock(-1);
   else if (/^[1-9]$/.test(e.key) && FLOWS[+e.key - 1] && !FLOWS[+e.key - 1].unmapped) selectFlow(FLOWS[+e.key - 1].id);
 });
@@ -935,6 +1012,8 @@ function buildPrompt() {
 function stateBlock(sent) {
   const o = {v: 1, round: ROUND, title: D.title, base: D.base, base_sha: D.base_sha, steps: {}, reviewed: {}, tests: {}};
   ALLSTEPS.forEach(([fl, st]) => { o.steps[st.key] = st.fp; if (isRv(fl, st)) o.reviewed[st.key] = st.fp; });
+  o.ffp = {}; o.files = {};
+  CHANGED_FILES.forEach(p => { o.ffp[p] = fileFp(p); if (isFrv(p)) o.files[p] = fileFp(p); });
   (D.tests || []).forEach(t => { const v = TS[t.id]; if (v && v.s) o.tests[t.id] = {s: v.s, note: v.note || '', fp: v.fp}; });
   const pick = c => ({id: c.id, file: c.file, a: c.a, b: c.b, label: c.label, ctx: c.ctx, text: c.text, code: c.code || codeOf(c.file, c.a, c.b)});
   if (sent) {
@@ -970,6 +1049,225 @@ $('mclose').onclick = () => { $('modal').style.display = 'none'; };
 $('mcopy').onclick = async () => { if (await copyText($('mtext').value)) { $('modal').style.display = 'none'; toast('Copied.'); } else { $('mtext').select(); } };
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
 
+/* ---------- editor tabs: a block opens all its files ---------- */
+function renderTabs() {
+  const st = curStep(), inStep = new Set(Object.keys((st && st.rowsBy) || {})), fl = curFlow();
+  S.tabs = S.tabs.filter(p => FILES[p]);
+  $('tabbar').innerHTML = S.tabs.map(p => {
+    const f = FILES[p];
+    return `<div class="tab${p === S.file ? ' on' : ''}${inStep.has(p) ? ' instep' : ''}" data-tab="${esc(p)}" title="${esc(p)}  +${f.add} −${f.del}" style="--fc:${fl ? fl.color : '#fff'}">${icon(p)}<span class="nm2">${esc(base(p))}</span>`
+      + `<span class="st" style="color:${STC[f.status] || '#ccc'}">${f.status}</span>${isFrv(p) ? '<span class="rvd" title="File reviewed">✓</span>' : ''}<span class="x" data-close="${esc(p)}" title="Close">×</span></div>`;
+  }).join('');
+  const on = $('tabbar').querySelector('.tab.on'); if (on) on.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  const fv = $('fview'), can = S.file && FILES[S.file] && FILES[S.file].status !== '·';
+  fv.style.display = can ? '' : 'none';
+  if (can) { const r = isFrv(S.file); fv.classList.toggle('on', r); fv.textContent = r ? '✓ reviewed' : fsince(S.file) === 'stale' ? '↻ changed' : '☐ reviewed'; }
+}
+$('tabbar').addEventListener('click', e => {
+  const x = e.target.closest('[data-close]');
+  if (x) { closeTab(x.dataset.close); return; }
+  const t = e.target.closest('.tab'); if (t && t.dataset.tab !== S.file) openFile(t.dataset.tab, 'flow');
+});
+$('tabbar').addEventListener('auxclick', e => { const t = e.target.closest('.tab'); if (t && e.button === 1) closeTab(t.dataset.tab); });
+function closeTab(p) {
+  const i = S.tabs.indexOf(p); if (i < 0) return;
+  S.tabs.splice(i, 1);
+  if (p === S.file) { S.file = S.tabs[Math.min(i, S.tabs.length - 1)] || null; renderTree(); renderCode('flow'); } else renderTabs();
+}
+$('fview').onclick = () => { if (S.file) toggleFrv(S.file); };
+
+/* ---------- explorer: Files | Classes, and its width ---------- */
+function setMode(m) {
+  S.mode = m; try { localStorage.setItem('flowreview:mode', m); } catch (e) {}
+  $('exp').classList.toggle('classes', m === 'classes');
+  $('mFiles').classList.toggle('on', m === 'files'); $('mClasses').classList.toggle('on', m === 'classes');
+  let w = 0; try { w = +localStorage.getItem('flowreview:lw:' + m) || 0; } catch (e) {}
+  setLW(w || (m === 'classes' ? Math.round(document.querySelector('.main').getBoundingClientRect().width * 0.38) : 0));
+  renderClasses();
+}
+function setLW(w) { const main = document.querySelector('.main'); if (w) main.style.setProperty('--lw', w + 'px'); else main.style.removeProperty('--lw'); }
+$('mFiles').onclick = () => setMode('files'); $('mClasses').onclick = () => setMode('classes');
+(function () {
+  const lz = $('lz'), main = document.querySelector('.main');
+  lz.addEventListener('mousedown', e => {
+    e.preventDefault(); lz.classList.add('on'); $('ide').classList.add('resizing');
+    const move = ev => { const r = main.getBoundingClientRect(), right = main.lastElementChild.getBoundingClientRect().width;
+      setLW(Math.round(Math.max(150, Math.min(ev.clientX - r.left, r.width - right - 260)))); };
+    const up = () => {
+      document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+      lz.classList.remove('on'); $('ide').classList.remove('resizing');
+      try { localStorage.setItem('flowreview:lw:' + S.mode, parseInt(main.style.getPropertyValue('--lw')) || ''); } catch (e) {}
+      renderClasses();
+    };
+    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+  });
+  lz.addEventListener('dblclick', () => { try { localStorage.removeItem('flowreview:lw:' + S.mode); } catch (e) {} setMode(S.mode); });
+})();
+
+/* ---------- class diagram ---------- */
+const G = D.graph || {nodes: [], edges: []};
+const CW = 200, CGX = 24, CGY = 46, CRG = 18, CLH = 15, CMAX = 7;
+const STEREO = {interface: '«interface»', abstract: '«abstract»', trait: '«trait»', enum: '«enum»', module: '«module»', config: '«config»'};
+const CCOL = {new: ['#1a2e21', '#2ea043', '#e6e6e6'], changed: ['#2f2917', '#d29922', '#e6e6e6'],
+  removed: ['#33201f', '#f85149', '#e6e6e6'], same: ['#262628', '#4f4f53', '#8b8b8b']};
+const MCOL = {new: '#56d364', changed: '#e3b341', removed: '#f85149', same: '#7d7d7d'};
+const ECOL = {ext: '#b9b9b9', impl: '#b9b9b9', uses: '#8b949e', tests: '#6e7681'};
+const EDASH = {ext: '', impl: '6 4', uses: '3 3', tests: '1 3'};
+const ELBL = {ext: 'extends', impl: 'implements', uses: 'uses', tests: 'tests'};
+const lineOf = (p, r) => FILES[p].status === 'D' ? r.o : (r.n ?? r.anchor);
+function rowOfLine(p, line) {
+  const f = FILES[p]; if (!f) return 0;
+  const n = r => f.status === 'D' ? r.o : r.n;
+  let after = null;
+  for (let i = 0; i < f.rows.length; i++) {
+    const r = f.rows[i]; if (r.t === 'gap' || n(r) == null) continue;
+    if (n(r) === line) return i;
+    if (after == null && n(r) > line) after = i;
+  }
+  return after ?? 0;
+}
+function classScope() {
+  const fl = curFlow(), all = S.cscope === 'all' || !fl;
+  const files = new Set(all ? ORDER.filter(p => FILES[p].status !== '·' || FLOWS.some(f => f.hits[p])) : Object.keys(fl.hits));
+  const vis = new Map();   // node index -> 'in' | 'ctx' | 'out' (changed, but in another flow)
+  G.nodes.forEach((n, i) => {
+    if (n.ctx || !files.has(n.file) || (n.test && !S.ctests)) return;
+    if (n.change !== 'same') vis.set(i, 'in');
+  });
+  // unchanged classes of the scope's own files: only when linked to what is shown
+  const linked = i => G.edges.some(([a, b]) => (a === i && vis.has(b)) || (b === i && vis.has(a)));
+  G.nodes.forEach((n, i) => { if (!vis.has(i) && !n.ctx && files.has(n.file) && n.change === 'same' && (!n.test || S.ctests) && linked(i)) vis.set(i, 'ctx'); });
+  // what the shown classes extend, implement, or share: untouched ones gray, other flows' ones dashed
+  const want = new Map();
+  G.edges.forEach(([a, b, k]) => {
+    if (vis.get(a) !== 'in' || vis.has(b) || (G.nodes[b].test && !S.ctests)) return;
+    const w = want.get(b) || {strong: 0, users: new Set()};
+    if (k === 'ext' || k === 'impl') w.strong++; else w.users.add(a);
+    want.set(b, w);
+  });
+  const small = [...vis.values()].filter(v => v === 'in').length <= 6;
+  [...want.entries()].filter(([, w]) => w.strong || w.users.size >= (small ? 1 : 2))
+    .sort((x, y) => (y[1].strong - x[1].strong) || (y[1].users.size - x[1].users.size)).slice(0, 16)
+    .forEach(([b]) => vis.set(b, G.nodes[b].ctx || G.nodes[b].change === 'same' ? 'ctx' : 'out'));
+  return vis;
+}
+function nodeView(i, how) {
+  const n = G.nodes[i], gray = how === 'ctx' || n.change === 'same';
+  let ms = n.members.map(m => ({name: m[0], kind: m[1], vis: m[2], line: m[3], end: m[4], change: m[5]}));
+  let show, more;
+  if (gray) { show = []; more = ms.length; }
+  else {
+    const hot = ms.filter(m => m.change !== 'same');
+    show = (hot.length ? hot : ms).slice(0, CMAX); more = ms.length - show.length;
+  }
+  const h = 34 + show.length * CLH + (more ? CLH : 0) + (show.length || more ? 6 : 0);
+  return {i, n, how, gray, show, more, h};
+}
+function classLayout(views, edges, width) {
+  const ids = views.map(v => v.i), at = new Map(views.map((v, k) => [v.i, k]));
+  // parents above children; a class above what it uses
+  const dir = edges.map(([a, b, k]) => (k === 'ext' || k === 'impl') ? [b, a] : [a, b]);
+  const out = new Map(ids.map(i => [i, []])), state = new Map(), back = new Set();
+  dir.forEach((e, k) => out.get(e[0]).push([e[1], k]));
+  const dfs = v => { state.set(v, 1); out.get(v).forEach(([w, k]) => { if (state.get(w) === 1) back.add(k); else if (!state.get(w)) dfs(w); }); state.set(v, 2); };
+  ids.forEach(i => state.get(i) || dfs(i));
+  const fwd = dir.filter((e, k) => !back.has(k)), rank = new Map(ids.map(i => [i, 0]));
+  for (let it = 0; it < ids.length; it++) { let moved = false; fwd.forEach(([a, b]) => { if (rank.get(b) < rank.get(a) + 1) { rank.set(b, rank.get(a) + 1); moved = true; } }); if (!moved) break; }
+  const layers = [];
+  ids.forEach(i => (layers[rank.get(i)] = layers[rank.get(i)] || []).push(i));
+  const cols = Math.max(1, Math.floor((width - 12 + CGX) / (CW + CGX)));
+  const pos = new Map(); let y = 0, maxW = 0;
+  const xc = new Map();
+  layers.filter(Boolean).forEach(L => {
+    const bc = i => { const ps = fwd.filter(e => e[1] === i && xc.has(e[0])).map(e => xc.get(e[0])); return ps.length ? ps.reduce((a, b) => a + b) / ps.length : at.get(i) * 1e-3; };
+    L.sort((a, b) => bc(a) - bc(b));
+    for (let r = 0; r < L.length; r += cols) {
+      const row = L.slice(r, r + cols), wRow = row.length * CW + (row.length - 1) * CGX;
+      maxW = Math.max(maxW, wRow);
+      const hRow = Math.max(...row.map(i => views[at.get(i)].h));
+      row.forEach((i, k) => pos.set(i, {x: k * (CW + CGX) - wRow / 2, y, w: CW, h: views[at.get(i)].h}));
+      row.forEach(i => xc.set(i, pos.get(i).x + CW / 2));
+      y += hRow + (r + cols < L.length ? CRG : CGY);
+    }
+  });
+  pos.forEach(p => { p.x += maxW / 2; });
+  return {pos, w: maxW, h: Math.max(0, y - CGY)};
+}
+const clip = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+function renderClasses() {
+  if (S.mode !== 'classes') return;
+  $('cFlow').classList.toggle('on', S.cscope === 'flow'); $('cAll').classList.toggle('on', S.cscope === 'all'); $('cTests').classList.toggle('on', S.ctests);
+  const wrap = $('cwrap');
+  if (!G.nodes.length) { wrap.innerHTML = '<div class="cempty">No classes or functions found in these files.</div>'; return; }
+  const vis = classScope();
+  if (!vis.size) { wrap.innerHTML = `<div class="cempty">No classes in ${S.cscope === 'flow' && curFlow() ? "this flow's files" : 'the changed files'}${S.ctests ? '' : ' (tests hidden)'}.</div>`; return; }
+  const views = [...vis.entries()].map(([i, how]) => nodeView(i, how));
+  const edges = G.edges.filter(([a, b]) => vis.has(a) && vis.has(b));
+  const L = classLayout(views, edges, wrap.clientWidth || 400);
+  // the selected step's lines, per file: the classes and members they touch light up
+  const st = curStep(), fl = curFlow(), stepLn = {};
+  if (st && st.rowsBy) Object.entries(st.rowsBy).forEach(([p, rr]) => { stepLn[p] = rr.map(i => lineOf(p, FILES[p].rows[i])).filter(x => x != null); });
+  const touches = (p, a, b) => (stepLn[p] || []).some(x => x >= a && x <= b);
+  const sel = S.cnode != null && vis.has(S.cnode) ? S.cnode : null;
+  const near = new Set(sel == null ? [] : edges.filter(([a, b]) => a === sel || b === sel).flatMap(([a, b]) => [a, b]));
+  const PAD = 10, zoom = S.czoom || 1;
+  let svg = `<svg viewBox="${-PAD} ${-PAD} ${L.w + PAD * 2} ${L.h + PAD * 2}" width="${(L.w + PAD * 2) * zoom}" height="${(L.h + PAD * 2) * zoom}">
+    <defs>${['', 'h'].map(hh => `<marker id="ctri${hh}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 z" fill="#1b1b1d" stroke="${hh ? '#fff' : '#b9b9b9'}" stroke-width="1.2"/></marker>
+      <marker id="carr${hh}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="${hh ? '#fff' : '#8b949e'}" stroke-width="1.4"/></marker>`).join('')}</defs>`;
+  edges.forEach(([a, b, k]) => {
+    const A = L.pos.get(a), B = L.pos.get(b); let d;
+    if (B.y >= A.y + A.h) { const x1 = A.x + A.w / 2, y1 = A.y + A.h, x2 = B.x + B.w / 2, y2 = B.y, my = (y1 + y2) / 2; d = `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`; }
+    else if (B.y + B.h <= A.y) { const x1 = A.x + A.w / 2, y1 = A.y, x2 = B.x + B.w / 2, y2 = B.y + B.h, my = (y1 + y2) / 2; d = `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`; }
+    else { const right = B.x > A.x, x1 = right ? A.x + A.w : A.x, x2 = right ? B.x : B.x + B.w, y1 = A.y + 17, y2 = B.y + 17, mx = (x1 + x2) / 2; d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; }
+    const hot = sel != null && (a === sel || b === sel), fade = sel != null && !hot;
+    const mk = (k === 'ext' || k === 'impl' ? 'ctri' : 'carr') + (hot ? 'h' : '');
+    svg += `<path class="cedge${hot ? ' hot' : ''}${fade ? ' fade' : ''}" d="${d}" stroke="${hot ? '#fff' : ECOL[k]}" stroke-dasharray="${EDASH[k]}" marker-end="url(#${mk})"><title>${esc(G.nodes[a].name)} ${ELBL[k]} ${esc(G.nodes[b].name)}</title></path>`;
+  });
+  views.forEach(v => {
+    const p = L.pos.get(v.i), n = v.n, col = CCOL[v.gray ? 'same' : n.change] || CCOL.same;
+    const lit = !v.gray && touches(n.file, n.line, n.end), dim = sel != null && !near.has(v.i);
+    const stroke = v.i === sel ? '#fff' : lit ? fl.color : col[1];
+    const ster = STEREO[n.kind] || (n.test ? '«test»' : '');
+    const chk = FILES[n.file] && FILES[n.file].status !== '·';
+    const fr = chk && isFrv(n.file), fs = chk && fsince(n.file) === 'stale';
+    let g = `<g class="cn" data-cn="${v.i}" transform="translate(${p.x},${p.y})" opacity="${dim ? .35 : v.how === 'out' ? .8 : 1}">
+      <title>${esc(n.file)}${v.gray ? '\nUnchanged: shown so the diagram makes sense' : v.how === 'out' ? '\nChanged, in another flow' : ''}\nClick to open it</title>
+      <rect class="cbx" width="${CW}" height="${v.h}" rx="6" fill="${col[0]}" stroke="${stroke}" stroke-width="${lit || v.i === sel ? 2.4 : 1.2}"${v.how === 'out' ? ' stroke-dasharray="5 3"' : ''}${lit ? ` style="filter:drop-shadow(0 0 5px ${fl.color})"` : ''}/>
+      <rect x="0" y="0" width="4" height="${v.h}" rx="2" fill="${col[1]}"/>`;
+    if (ster) g += `<text x="12" y="13" font-size="9.5" font-style="italic" fill="${v.gray ? '#777' : '#a8a8a8'}">${ster}${v.gray ? ' · unchanged' : ''}</text>`;
+    else if (v.gray) g += `<text x="12" y="13" font-size="9.5" font-style="italic" fill="#777">unchanged</text>`;
+    g += `<text x="12" y="27" font-size="12.5" font-weight="700" fill="${col[2]}">${esc(clip(n.name, chk ? 24 : 27))}</text>`;
+    if (chk) g += `<g class="fck" data-fck="${esc(n.file)}"><title>${fr ? 'File reviewed · click to undo' : 'Mark this file reviewed'}</title><rect x="${CW - 22}" y="9" width="13" height="13" rx="3" fill="${fr ? '#2ea043' : fs ? '#d18616' : '#1b1b1d'}" stroke="${fr ? '#2ea043' : fs ? '#d18616' : '#666'}"/>${fr || fs ? `<text x="${CW - 15.5}" y="19.5" text-anchor="middle" font-size="10" fill="#fff">${fr ? '✓' : '↻'}</text>` : ''}</g>`;
+    if (v.show.length || v.more) g += `<line x1="4" x2="${CW}" y1="34" y2="34" stroke="${v.gray ? '#3a3a3d' : 'rgba(255,255,255,.12)'}"/>`;
+    v.show.forEach((m, k) => {
+      const y = 34 + 13 + k * CLH, on = touches(n.file, m.line, m.end) && !v.gray;
+      const label = m.kind === 'method' || m.kind === 'function' ? m.name + '()' : m.name;
+      g += `<text class="cm" data-cm="${v.i}:${m.line}" x="12" y="${y}" font-family="var(--mono)" font-size="11" fill="${MCOL[m.change]}"${on ? ` font-weight="700" text-decoration="underline"` : ''}>${m.kind === 'function' ? 'ƒ' : esc(m.vis)} ${esc(clip(label, 26))}</text>`;
+    });
+    if (v.more) g += `<text x="12" y="${34 + 13 + v.show.length * CLH}" font-size="10.5" fill="#777">${v.show.length ? '+ ' : ''}${v.more} ${v.show.length ? 'unchanged' : 'member' + (v.more === 1 ? '' : 's')}</text>`;
+    svg += g + '</g>';
+  });
+  wrap.innerHTML = svg + '</svg>';
+  if (S.czoom === 0 && L.w + PAD * 2 > wrap.clientWidth) { S.czoom = Math.max(.4, (wrap.clientWidth - 12) / (L.w + PAD * 2)); renderClasses(); S.czoom = 0; }
+}
+$('cwrap').addEventListener('click', e => {
+  const ck = e.target.closest('[data-fck]'); if (ck) { toggleFrv(ck.dataset.fck); return; }
+  const m = e.target.closest('[data-cm]');
+  const g = e.target.closest('.cn');
+  if (!g) { if (S.cnode != null) { S.cnode = null; renderClasses(); } return; }
+  const i = +g.dataset.cn, n = G.nodes[i];
+  S.cnode = i;
+  const line = m ? +m.dataset.cm.split(':')[1] : n.line;
+  S.file = n.file; renderTree(); renderCode(rowOfLine(n.file, line)); renderClasses();
+});
+$('cFlow').onclick = () => { S.cscope = 'flow'; renderClasses(); };
+$('cAll').onclick = () => { S.cscope = 'all'; renderClasses(); };
+$('cTests').onclick = () => { S.ctests = !S.ctests; renderClasses(); };
+$('cIn').onclick = () => { S.czoom = Math.min(2, (S.czoom || 1) * 1.2); renderClasses(); };
+$('cOut').onclick = () => { S.czoom = Math.max(.3, (S.czoom || 1) / 1.2); renderClasses(); };
+$('cFit').onclick = () => { S.czoom = 0; renderClasses(); };
+if (window.ResizeObserver) { let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(renderClasses, 120); }).observe($('cwrap')); }
+
 /* ---------- overview, manual tests, sidebar resize ---------- */
 // `code` spans in short texts
 const md = s => esc(s || '').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -988,7 +1286,7 @@ function renderOverview() {
     ALLSTEPS.forEach(([fl, st]) => { const k = since(st); if (k) by[k].push([fl, st]); else if (isRv(fl, st)) kept++; });
     const look = by.stale.concat(by.changed), ans = OLD.filter(o => o.reply).length;
     const link = ([fl, st], k) => `<button class="slink" data-gostep="${esc(fl.id)}|${esc(st.id)}"><i style="color:${SINCE[k][1]}">${SINCE[k][0]}</i>${fl.emoji} ${esc(fl.name)} › ${esc(st.label)}</button>`;
-    h += `<div class="round"><b>Round ${ROUND}</b> · since round ${LAST}:<div class="rl2"><span><b>${kept}</b> steps still reviewed</span><span style="color:#f0a84a"><b>${look.length}</b> changed</span><span style="color:#b89cf5"><b>${by.new.length}</b> new</span>${OLD.length ? `<span><b>${ans}/${OLD.length}</b> comments answered</span>` : ''}</div>`
+    h += `<div class="round"><b>Round ${ROUND}</b> · since round ${LAST}:<div class="rl2"><span><b>${kept}</b> steps still reviewed</span><span><b>${CHANGED_FILES.filter(isFrv).length}</b> files still reviewed</span><span style="color:#f0a84a"><b>${look.length}</b> changed</span><span style="color:#b89cf5"><b>${by.new.length}</b> new</span>${OLD.length ? `<span><b>${ans}/${OLD.length}</b> comments answered</span>` : ''}</div>`
       + (look.length || by.new.length ? `<div style="margin-top:6px">${look.map(x => link(x, since(x[1]))).join('')}${by.new.map(x => link(x, 'new')).join('')}</div>` : '') + `</div>`;
   }
   h += `<h4>What was built</h4>` + (ov.built && ov.built.length ? `<ul class="built">${ov.built.map(b => `<li>${md(b)}</li>`).join('')}</ul>` : `<div class="rtx">${md(D.summary || 'No summary given.')}</div>`);
@@ -1088,5 +1386,6 @@ renderOverview(); renderTests(); renderReview();
 $('ttl').textContent = D.title; $('br').textContent = '⎇ ' + D.branch + ' · ' + D.repo;
 $('sum').textContent = D.summary || ''; $('sum').title = D.summary || '';
 if (FLOWS.length) selectFlow(FLOWS[0].id); else { S.file = ORDER[0]; renderAllButCode(); renderCode(); }
+try { if (localStorage.getItem('flowreview:mode') === 'classes') setMode('classes'); } catch (e) {}
 </script>
 </body></html>

@@ -19,12 +19,16 @@ Click a step in a flow chart and the editor jumps to the exact lines behind it. 
 
 Around the tabs:
 
-- An **explorer** on the left lists only the changed files. Each file shows how many flow steps touch it.
+- An **explorer** on the left lists only the changed files. Each file shows how many flow steps touch it, and has its own ✓ (press `v` for the open file).
+- **Classes view:** switch the explorer to Classes for a class diagram of the flow: what extends, implements and uses what. New and changed members are colored. Untouched classes the change relies on show in gray. Click a class or a method to open it.
+- **Tabs:** clicking a step opens all its files as editor tabs.
 - The **diff editor** shows VS Code-style additions and removals. Each step gets a CodeLens-style label above its lines, and an overview ruler runs down the right edge.
 - **Comments:** click the `+` in the gutter, drag across lines, or select text and click **Comment**. Comments stay on the page until you clear them, even after a reload.
 - A **"Not in any flow"** list catches changed lines no flow explains, so nothing slips by.
 - **Reviewed marks** track your progress per step.
 - **Resizable panel:** drag the right panel's edge. Double-click it to reset.
+
+![Classes view: the flow's classes and modules, with untouched ones in gray](docs/classes.png)
 
 | Overview | Tests | Review |
 | --- | --- | --- |
@@ -70,7 +74,7 @@ Send the review, let Claude fix things, ask for the page again. **What you alrea
 ![Round 2: the steps whose code changed show ↻, the rest keep their ✓](docs/rounds.png)
 
 - **The prompt carries your progress.** Submit ends with a small `flow-review-state` block. Claude passes it to `build.py --prior` when it rebuilds, so a new page in a new browser starts where you left off.
-- **A ✓ is tied to the code, not the line numbers.** Each step's mark stores a hash of the code it points at. A step stays reviewed while that code is the same, even if it moved. If the code changed, the step shows ↻ "changed since you reviewed it". Steps new this round show +.
+- **A ✓ is tied to the code, not the line numbers.** Each step's mark (and each file's) stores a hash of the code it points at. A step stays reviewed while that code is the same, even if it moved. If the code changed, the step shows ↻ "changed since you reviewed it". Steps new this round show +.
 - **Comments come back answered.** Last round's comments show with Claude's reply (fixed, replied or question), inline when the code is still there. Click **follow up** to answer on the same lines.
 - **Tests:** a pass stays until the code of its flow changes. A failed check shows your note and Claude's reply, so you know to run it again.
 - **The Overview opens with a summary:** "9 steps still reviewed · 3 changed · 1 new · 1/1 comments answered", with links to each changed step.
@@ -174,7 +178,7 @@ git diff ──┐
 flows.json ┘
 ```
 
-`build.py` parses `git diff` and the untracked files. It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments, test results and reviewed marks are saved in the browser's `localStorage`, and travel to the next build through `--prior`.
+`build.py` parses `git diff` and the untracked files, and reads the classes and functions in them for the Classes view (a light parser for PHP, Python and JS/TS). It keeps a few lines of context around each change and folds the rest. Then it injects everything as JSON into `viewer.html`. The viewer is plain HTML, CSS and JS: no build step, no CDN, no network. Comments, test results and reviewed marks are saved in the browser's `localStorage`, and travel to the next build through `--prior`.
 
 The script tag carries `data-cfasync="false"`. Without it, a page downloaded from a site behind Cloudflare Rocket Loader comes out blank, because Cloudflare rewrites the tag to load through its own loader.
 

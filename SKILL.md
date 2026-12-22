@@ -39,7 +39,7 @@ A review prompt from the page (Submit) or a Copy state paste ends with a fenced 
 4. **Build with `--prior <file>`.** Leave `--base` off: the build reuses last round's base, so commits made in between don't drop code from the review. The build prints the round, what it carried over, and any comment that has no reply yet.
 
 On the page:
-- A step stays ✓ reviewed while its code is the same, even if that code moved.
+- A step (or a file) stays ✓ reviewed while its code is the same, even if that code moved.
 - A step whose code changed shows ↻ and "changed since you reviewed it". A step new this round shows +.
 - A passed test resets when its flow's code changes. A failed test shows its note from last round and your reply.
 - The Overview starts with what changed since last round, with links to each step.
@@ -80,13 +80,20 @@ Someone will scan every word in this page, so keep it short and plain:
 ## The page
 
 - **Tabs on the right:** Overview, Flows, Tests and Review. Drag the panel's left edge to resize it; double-click the edge to reset it.
-- **Flows:** clicking a block highlights its lines in the diff. Clicking a highlighted line selects its block.
+- **Flows:** clicking a block highlights its lines in the diff and opens all its files as editor tabs. Clicking a highlighted line selects its block.
+- **Classes** (the Explorer's Files | Classes switch, or `c`): a class diagram of the selected flow's files, or of all of them. `build.py` reads it from the code (PHP, Python, JS/TS); there is nothing to write for it.
+  - A box is a class, interface, abstract class, trait or enum, with its new (green) and changed (yellow) members. A file of plain functions is a «module» box; a config or data file is a «config» box.
+  - Lines show extends (solid ▷), implements (dashed ▷), uses (dashed) and tests (dotted).
+  - Gray boxes are code the change did not touch: classes a changed class extends, implements or shares with other changed classes, pulled in so the diagram makes sense. Their files open from the diagram but stay out of the file tree.
+  - A dashed box is changed code from another flow. Selecting a step lights up the classes and members it touches. Clicking a box or a member opens the file at that line.
+- **A ✓ per file:** in the file tree, on each diagram box, and the editor's "reviewed" button (`v`). Like a step's ✓, it is tied to the file's changed code and carries over to the next round.
 - **Tests:** mark each check ✓ Pass or ✗ Fail. A failed check asks "what happened?", and Copy as checklist gives you markdown.
 - **Comments, as on a PR:** drag the `+` next to the line numbers (shift-click extends), or select code and click 💬 Comment.
 - **Submit** (Review tab) copies one prompt: every comment with its file, lines, code and flow, plus the failed checks with their notes. The prompt asks the agent to address or reply to each comment by number. When that prompt comes back to you, work through it item by item.
 - **Saved in the browser:** reviewed marks, comments and test results stay in localStorage, keyed by repo and title. To move them to a rebuilt page, use `--prior` (see Next rounds). The page also merges the browser's own copy.
 - **Copy state** (Review tab) copies the progress without sending comments, for a rebuild the reviewer asks for without a Submit. Its draft comments come back as drafts, pinned to the same code even if it moved; a draft whose code is gone is marked OUTDATED.
-- **Keys:** `←/→` step, `r` mark reviewed, `1–9` switch flow, `[ ]` jump between blocks, `f` toggle focus dimming.
+- **Keys:** `←/→` step, `r` mark the step reviewed, `v` mark the file reviewed, `c` Classes view, `1–9` switch flow, `[ ]` jump between blocks, `f` toggle focus dimming.
+- **Resizing:** drag the Explorer's right edge or the right panel's left edge; double-click to reset.
 - `--base HEAD` (the default without `--prior`) covers staged, unstaged and untracked changes. `--base <ref>` covers everything since that ref. Unchanged code is folded to 4 lines around changes.
 - To change the look, edit `viewer.html`. The build replaces `/*__DATA__*/null` in it with the page data.
 - **Every `<script>` tag must carry `data-cfasync="false"`.** Sites behind Cloudflare with Rocket Loader on rewrite script tags when a file is downloaded, and the saved page then renders empty. `build.py` adds the attribute to any tag missing it; keep it if you edit `viewer.html` or hand-patch a built page.
